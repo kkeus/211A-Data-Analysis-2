@@ -179,7 +179,7 @@ for k = 1:numPred+1
     if k <= numPred
 
         % extract predictor
-        varName = predictorVars(k,1);
+        varName = predictorVars{k,1};
         x = Xpred(:,k);
 
         % rescale units for visualization
