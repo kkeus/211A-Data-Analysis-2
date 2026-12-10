@@ -1,5 +1,5 @@
 %% 211A Data Analysis 2 - Master Script
-% kkeus
+% karina, sam, and natella
 
 %% Initialization:
 
@@ -109,3 +109,11 @@ for k = 1:numQuant+1
     if mod(k, 5) == 1, ylabel(ax, 'Counties'); end 
     set(ax, axStyle{:}); % apply axis style to all
 end
+
+%% Table 2
+
+% Identify indices of Kings, NY
+kings = T.cty == "Kings" & T.state == "NY";
+
+% Select predictors of interest by excluding the response variable
+predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
