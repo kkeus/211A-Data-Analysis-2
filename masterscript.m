@@ -5,6 +5,8 @@
 
 % visuals:
 blue = [39 116 174]/255;
+axStyle = {'Box', 'off', 'TickDir', 'out', 'FontName', 'Arial', 'FontSize', 10, ...
+    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], 'LineWidth', 0.8};
 
 %% Data Import & Set Up
 
@@ -54,9 +56,6 @@ scale = containers.Map({'pop', 'pcincome', 'totalinc'}, {1e-6, 1e-3, 1e-3});   %
 decades = {[10 1000 100000], {'10', '1,000', '100,000'}};
 logTicks = containers.Map({'area', 'pop', 'density', 'totalinc'}, ...
     {decades, {[0.1 1 10], {'0.1', '1', '10'}}, decades, {[1 10 100 1000], {'1', '10', '100', '1,000'}}});
-blue = [39 116 174]/255;
-axStyle = {'Box', 'off', 'TickDir', 'out', 'FontName', 'Arial', 'FontSize', 10, ...
-    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], 'LineWidth', 0.8};
 
 % create figure (14 histograms of quant data and one categorical bar chart)
 f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1500 900]);
