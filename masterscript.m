@@ -309,3 +309,33 @@ disp(Table3)
 full_model = models{end};
 
 %writetable(Table3, "Table 3: Candidate Regression Models.xlsx")
+
+%% Figure 3: Comparison of Candidate Regression Models
+
+% Create Figure:
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 800 500]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+
+% plot adjusted r-squared for each candidate model
+barh(ax, Table3.adj_R2, 0.6, ...
+    'FaceColor', blue, 'EdgeColor', 'none');
+
+% format axes
+set(ax, 'YDir', 'reverse', ...
+    'YTick', 1:height(Table3), ...
+    'YTickLabel', Table3.Model, ...
+    'XLim', [0 0.6], 'XTick', 0:0.1:0.6);
+xlabel(ax, 'Adjusted R^2');
+
+% ADDED: ANNOTATE BARS WITH ADJUSTED R2 VALUES
+text(ax, Table3.adj_R2 + 0.01, ...
+    (1:height(Table3))', ...
+    compose('%.3f', Table3.adj_R2), ...
+    'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 10);
+
+% apply consistent axis formatting
+set(ax, axStyle{:});
+
+

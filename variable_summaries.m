@@ -15,6 +15,8 @@
     % p:                Correlation p of untransformed variables (array)
     % r_log:            Correlation of log variables (array)
     % p_log:            Correlation p of log variables (array)
+    % models:           Cell array containing one candidate model (cell)
+    % full_model:       Full linear model (LinearModel)
 
 % Supplemental variables
     % kings:            Indices of Kings, NY (logical array)

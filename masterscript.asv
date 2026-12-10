@@ -288,10 +288,47 @@ Table3 = table('Size', [numModels 8], ...
 
 % Fit candidate models and extract model statistics
 for k = 1:numModels
+
+    m = fitlm(D, modelForms{k, 2}); % fit model
+    models{k} = m; % store model
     
-    m = fitlm(D, modelForms{k, 2});
-    Table3(k, :) = {modelForms{k, 1}, m.Rsquared.Ordinary, m.Rsquared.Adjusted, m.ModelFitVsNullModel.Fstat, ...
-        m.NumEstimatedCoefficients-1, m.DFE, m.ModelFitVsNullModel.Pvalue, m.RMSE};
+    Table3(k, :) = {
+        string(modelForms{k, 1}), ...
+        m.Rsquared.Ordinary, ...
+        m.Rsquared.Adjusted, ...
+        m.ModelFitVsNullModel.Fstat, ...
+        m.NumEstimatedCoefficients-1, ...
+        m.DFE, ...
+        m.ModelFitVsNullModel.Pvalue, ...
+        m.RMSE};
 end
 
-full_model = fitlm(D, modelForms{end, 2});
+disp(Table3)
+
+% Store full models for subsequent analyses
+full_model = models{end};
+
+%writetable(Table3, "Table 3: Candidate Regression Models.xlsx")
+
+%% Figure 3: Comparison of Candidate Regression Models
+
+% Create Figure:
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 800 500]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+
+% plot adjusted r-squared for each candidate model
+barh(ax, Table3.adj_R2, 0.6, ...
+    'FaceColor', blue, 'EdgeColor', 'none');
+
+% format axes
+set(ax, 'YDir', 'reverse', ...
+    'YTick', 1:height(Table3), ...
+    'YTickLabel', Table3.Model, ...
+    'XLim', [0 0.6], 'XTick', 0:0.1:0.6);
+xlabel(ax, 'Adjusted R^2');
+
+% ADDED: ANNOTATE BARS WITH ADJUSTED R2 VALUES
+text(ax, Table3.adj_R2 + 0.01, ...
+    (1:height(Table3))', ...
+    compose('%.3f', Table3.adj_R2), 
