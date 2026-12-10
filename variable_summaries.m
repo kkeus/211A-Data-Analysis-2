@@ -17,3 +17,5 @@
 
 % Supplemental variables
     % kings:            Indices of Kings, NY (logical array)
+    % predictorLabels:  Labels for predictor variables (cell array)
+    

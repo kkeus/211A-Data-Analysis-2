@@ -8,6 +8,8 @@ clearvars; close all; clc
 
 % visuals:
 blue = [39 116 174]/255;
+grey = [0.35 0.35 0.35];
+
 axStyle = {'Box', 'off', 'TickDir', 'out', ...
     'FontName', 'Arial', 'FontSize', 10, ...
     'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], ...
@@ -115,7 +117,8 @@ end
 %% Table 2: Correlations with Crime Rate
 
 % Select predictors of interest by excluding the response variable
-predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+isPredictor = ~strcmp(vars(:,1), 'crm1000'); % predictor indices
+predictorVars = vars(isPredictor, :);
 
 Xpred = T{:, predictorVars(:,1)'}; % X data for predictors
 Y = T.crm1000; % CRM 1000 data
@@ -139,9 +142,103 @@ Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
 disp(Table2)
 %writetable(Table2, "Table 2: Correlations with Crime Rate.xlsx")
 
+% Selectivity Analysis: Kings County, NY
 
+% Identify indices of Kings, NY
+kings = T.cty == "Kings" & T.state == "NY"; 
 
-% Kings County, NY
-kings = T.cty == "Kings" & T.state == "NY"; % Identify indices of Kings, NY
+% Correlation between density and crime rate w/o kings county
+[r_density_without_Kings, p_density_without_Kings] = ...
+    corr(T.density(~kings), Y(~kings));
+
+% Correlation using log-transformed density w/o kings county
+[rLog_density_without_Kings, pLog_density_without_Kings] = ...
+    corr(log10(T.density(~kings)), Y(~kings));
+
+disp(r_density_without_Kings)
+disp(rLog_density_without_Kings)
+
+%% Figure 2: Pairwise Relationships with Crime Rate
+
+% Select axis labels corresponding to predictors
+predictorLabels = labels(isPredictor); 
+numPred = size(predictorVars, 1);
+
+% Calculate mean crime rate for each geographic region
+mean_regionCrime = accumarray(T.region, Y, [4 1], @mean);
+
+% Create figure
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1500 900]);
+if exist('theme', 'file'), theme(f, 'light'); end
+tl = tiledlayout(f, 3, 5, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+for k = 1:numPred+1
+    ax = nexttile(tl);
+    hold(ax, 'on');
+
+    if k <= numPred
+
+        % extract predictor
+        varName = predictorVars{k,1};
+        x = Xpred(:,k);
+
+        % rescale units for visualization
+        if isKey(scale, varName), x = x*scale(varName); end
+
+        % plot individual counties
+        scatter(ax, x, Y, 8, grey, 'filled', 'MarkerFaceAlpha', 0.6);
+
+        if isLog(k)         
+            % fit regression with log-transformed predictor
+            b = polyfit(log10(x), Y, 1);
+            g = linspace(min(log10(x)), max(log10(x)), 50);
+            
+            % plot fitted regression line
+            plot(ax, 10.^g, polyval(b, g), '-', 'Color', blue, ...
+                'LineWidth', 1.5);
+
+            % format logarithmic x-axis
+            tk = logTicks(varName);
+            set(ax, 'XScale', 'log', 'XTick', tk{1}, 'XTickLabel', tk{2}, ...
+                'XLim', tk{1}([1 end]));
+            xlabel(ax, {predictorLabels{k}, '(log scale)'});
+        else
+            % fit regression with untransformed predictor
+            b = polyfit(x, Y, 1);
+            g = linspace(min(x), max(x), 50);
+
+            % plot fitted regression line
+            plot(ax, g, polyval(b, g), '-', 'Color', blue, 'LineWidth', 1.5);
+            xlabel(ax, predictorLabels{k});
+        end
+    else
+        % plot crime rate by geographic region
+        swarmchart(ax, T.region, Y, 8, grey, 'filled', 'XJitterWidth', 0.5, ...
+            'MarkerFaceAlpha', 0.6);
+
+        % plot mean crime rate for each region
+        for j = 1:4
+            plot(ax, [j-0.3 j+0.3], ...
+                [mean_regionCrime(j) mean_regionCrime(j)], ...
+                'k-', 'LineWidth', 2); 
+        end
+
+        % format categorical axis
+        set(ax, 'XTick', 1:4, 'XTickLabel', {'NE', 'NC', 'S', 'W'});
+        xlim(ax, [0.4 4.6]);
+        xlabel(ax, 'Geographic region');
+    end
+
+    % consistent y-axis limits across panels & label y axis
+    ylim(ax, [0 300]);
+    yticks(ax, 0:100:300);
+    if mod(k, 5) == 1
+        ylabel(ax, {'Number of crimes', 'per 1,000 population'});
+    end
+
+    % apply consistent axis formatting
+    set(ax, axStyle{:});
+    hold(ax, 'off')
+end
 
 
