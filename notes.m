@@ -19,6 +19,7 @@
 
 %% to-do list
 
+% SAVE OUTPUT VARIABLES FOR EVERYONE
 
 %% figures to add
 

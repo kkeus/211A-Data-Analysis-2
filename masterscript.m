@@ -133,8 +133,11 @@ p_log = nan(size(p));
 % Pearson correlation with log transformed variables
 [r_log(isLog), p_log(isLog)] = corr(log10(Xpred(:,isLog)), Y);
 
-
-
+% OUTPUT TABLE: Correlation
+Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
+    'VariableNames', {'Variable', 'r', 'p', 'r (log)', 'p (log)'});
+disp(Table2)
+%writetable(Table2, "Table 2: Correlations with Crime Rate.xlsx")
 
 
 
