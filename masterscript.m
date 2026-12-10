@@ -241,4 +241,25 @@ for k = 1:numPred+1
     hold(ax, 'off')
 end
 
+%% Table 3: 
+
+% Candidate Model Preparation
+
+% Log-transform selected quantitative predictors
+T.logpop = log10(T.pop); % log for population
+T.logdensity = log10(T.density); % log for density
+
+% encode geographic region as categorical predictor
+% northeast is reference
+T.regionC = categorical(T.region, 1:4, ...
+    {'Northeast', 'NorthCentral', 'South', 'West'});
+
+% Select variables for candidate regression models
+modelVars = {'crm1000', 'logpop', 'logdensity', 'pop18', 'pop65', ...
+    'docs1000', 'beds1000', 'hsgrad', 'bagrad', 'poverty', ...
+    'unemp', 'pcincome', 'regionC'};
+
+% Create Data Table for Models
+D = T(:, modelVars);
+
 

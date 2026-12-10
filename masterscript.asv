@@ -179,7 +179,7 @@ for k = 1:numPred+1
     if k <= numPred
 
         % extract predictor
-        varName = predictorVars(k,1);
+        varName = predictorVars{k,1};
         x = Xpred(:,k);
 
         % rescale units for visualization
@@ -229,4 +229,32 @@ for k = 1:numPred+1
         xlabel(ax, 'Geographic region');
     end
 
+    % consistent y-axis limits across panels & label y axis
+    ylim(ax, [0 300]);
+    yticks(ax, 0:100:300);
+    if mod(k, 5) == 1
+        ylabel(ax, {'Number of crimes', 'per 1,000 population'});
+    end
+
+    % apply consistent axis formatting
+    set(ax, axStyle{:});
+    hold(ax, 'off')
+end
+
+%% Table 3: 
+
+% Candidate Model Preparation
+
+% Log-transform selected quantitative predictors
+T.logpop = log10(T.pop); % log for population
+T.logdensity = log10(T.density); % log for density
+
+% encode geographic region as categorical predictor
+% northeast is reference
+T.regionC = categorical(T.region, 1:4, ...
+    {'Northeast', 'NorthCentral', 'South', 'West'});
+
+% Select variables for candidate regression models
+modelVars = {'crm1000', 'logpop', 'logdensity', 'pop18', 'pop65', ...
+    'docs1000', 'beds1000', 'hsgrad', 'bagrad', 'poverty', 'unemp', 'pcincome', 'regionC'};
 
