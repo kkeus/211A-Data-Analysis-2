@@ -7,4 +7,4 @@
 % predictorVars:     Quantitative predictors & their descriptions (cell)
 % X:                 All selected quantitative data (array)
 % Xpred:             Quantitative predictor data
-% Y:                 Crime Rate (
+% Y:                 Crime rate data (array)

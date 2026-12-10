@@ -117,3 +117,9 @@ kings = T.cty == "Kings" & T.state == "NY";
 
 % Select predictors of interest by excluding the response variable
 predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+Xpred = T{:, predictorVars(:,1)'}; % X data for predictors
+
+% CRM 1000 data
+Y = T.crm1000;
+
+logged = {'area', 'pop', 'density', 'totalinc'};
