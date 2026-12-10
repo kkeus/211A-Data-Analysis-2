@@ -309,3 +309,14 @@ disp(Table3)
 full_model = models{end};
 
 %writetable(Table3, "Table 3: Candidate Regression Models.xlsx")
+
+%% Figure 3
+blue = [39 116 174]/255;
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 800 500]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+barh(ax, Table3.adj_R2, 0.6, 'FaceColor', blue, 'EdgeColor', 'none');
+set(ax, 'YDir', 'reverse', 'YTick', 1:nM, 'YTickLabel', forms(:, 1), 'XLim', [0 0.6], 'XTick', 0:0.1:0.6, ...
+    'Box', 'off', 'TickDir', 'out', 'FontName', 'Arial', 'FontSize', 10, ...
+    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], 'LineWidth', 0.8);
+xlabel(ax, 'Adjusted R^2');
