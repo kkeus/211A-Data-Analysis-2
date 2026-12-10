@@ -10,5 +10,10 @@
 % (6) possible violations of regression model assumptions
 
 %% things I changed
+    
+    % import csv directly assuming its within the open folder
 
-% import csv directly assuming its within the open folder
+%% to-do list
+
+    % change crm1000 vairable to match assignment of CRM_1000
+

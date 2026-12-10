@@ -6,5 +6,6 @@
 % import csv of crime data
 T = readtable("cdi_data-2.csv"); 
 
-%T.crm1000 = T.crimes./T.pop*1000;
+% CHANGE VARIABLE NAME TO MATCH ASSIGNMENT
+T.crm1000 = T.crimes./T.pop*1000;
 
