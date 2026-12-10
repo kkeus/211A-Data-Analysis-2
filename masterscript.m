@@ -110,16 +110,34 @@ for k = 1:numQuant+1
     set(ax, axStyle{:}); % apply axis style to all
 end
 
-%% Table 2
-
-% Identify indices of Kings, NY
-kings = T.cty == "Kings" & T.state == "NY";
+%% Table 2: Correlations with Crime Rate
 
 % Select predictors of interest by excluding the response variable
 predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+
 Xpred = T{:, predictorVars(:,1)'}; % X data for predictors
+Y = T.crm1000; % CRM 1000 data
 
-% CRM 1000 data
-Y = T.crm1000;
+% Pearson correlation with untransformed predictors
+[r, p] = corr(Xpred, Y);
 
-logged = {'area', 'pop', 'density', 'totalinc'};
+% Identify predictors selected for log transformation
+logged = {'area', 'pop', 'density', 'totalinc'}; % selected log variables
+isLog = ismember(predictorVars(:,1), logged); % grab indices
+
+% Preallocate log correlations
+r_log = nan(size(r));
+p_log = nan(size(p));
+
+% Pearson correlation with log transformed variables
+[r_log(isLog), p_log(isLog)] = corr(log10(Xpred(:,isLog)), Y);
+
+
+
+
+
+
+% Kings County, NY
+kings = T.cty == "Kings" & T.state == "NY"; % Identify indices of Kings, NY
+
+
