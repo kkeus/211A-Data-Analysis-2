@@ -16,4 +16,4 @@
 %% to-do list
 
     % change crm1000 vairable to match assignment of CRM_1000
-
+    % confirm if counties is counts or not

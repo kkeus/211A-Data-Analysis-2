@@ -1,20 +1,22 @@
 %% 211A Data Analysis 2 - Master Script
 % kkeus
 
-%% Data Set Up
+%% Initialization:
+
+% visuals:
+blue = [39 116 174]/255;
+
+%% Data Import & Set Up
 
 % import csv of crime data
 T = readtable("cdi_data-2.csv"); 
 
-% CHANGE VARIABLE NAME TO MATCH ASSIGNMENT
-%T.crm1000 = T.crimes./T.pop*1000;
-%T.density = T.pop./T.area;           % people per square mile
-%T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
-%T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
+T.crm1000 = T.crimes./T.pop*1000;    % number of crimes per 1,000 population (CRM_1000)
+T.density = T.pop./T.area;           % people per square mile
+T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
+T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
 
-%% Table 1
-
-%% Table 1
+%% Table 1: Summary Statistics
 
 % vars selects variables of interest/ attaches them to full variable name
 vars = {'crm1000', 'Number of crimes per 1,000 population'; 'area', 'Land area (square miles)'; ...
@@ -37,4 +39,50 @@ counties_per_region = accumarray(T.region, 1)';   % 1 Northeast, 2 North Central
 disp(Table1)
 disp(counties_per_region)
 
-writetable(Table1, "Table 1: Summary Statistics.xlsx")
+%writetable(Table1, "Table 1: Summary Statistics.xlsx")
+
+%% Figure 1: Summary Histograms & Bar Chart
+
+% create x axis labels
+labels = {'Number of crimes per 1,000 population', 'Land area (square miles)', 'Total population (millions)', ...
+    'Population density (per square mile)', 'Percent of population aged 18-34', ...
+    'Percent of population aged 65+', {'Number of active physicians', 'per 1,000 population'}, ...
+    {'Number of hospital beds', 'per 1,000 population'}, 'Percent high school graduates', ...
+    'Percent bachelor''s degrees', 'Percent below poverty level', 'Percent unemployment', ...
+    'Per capita income ($1,000s)', 'Total personal income ($ billions)'};
+scale = containers.Map({'pop', 'pcincome', 'totalinc'}, {1e-6, 1e-3, 1e-3});   % to the units in the labels
+decades = {[10 1000 100000], {'10', '1,000', '100,000'}};
+logTicks = containers.Map({'area', 'pop', 'density', 'totalinc'}, ...
+    {decades, {[0.1 1 10], {'0.1', '1', '10'}}, decades, {[1 10 100 1000], {'1', '10', '100', '1,000'}}});
+blue = [39 116 174]/255;
+axStyle = {'Box', 'off', 'TickDir', 'out', 'FontName', 'Arial', 'FontSize', 10, ...
+    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], 'LineWidth', 0.8};
+
+% create figure (14 histograms of quant data and one categorical bar chart)
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1500 900]);
+if exist('theme', 'file'), theme(f, 'light'); end
+tl = tiledlayout(f, 3, 5, 'TileSpacing', 'compact', 'Padding', 'compact');
+for k = 1:15
+    ax = nexttile(tl);
+    if k <= 14
+        v = T.(vars{k, 1});
+        if isKey(scale, vars{k, 1}), v = v*scale(vars{k, 1}); end
+        if isKey(logTicks, vars{k, 1})
+            edges = logspace(log10(min(v))-0.01, log10(max(v))+0.01, 31);
+            histogram(ax, v, edges, 'FaceColor', blue, 'EdgeColor', 'w', 'FaceAlpha', 1);
+            tk = logTicks(vars{k, 1});
+            set(ax, 'XScale', 'log', 'XTick', tk{1}, 'XTickLabel', tk{2});
+            xlim(ax, tk{1}([1 end]));
+            xlabel(ax, {labels{k}, '(log scale)'});
+        else
+            histogram(ax, v, 30, 'FaceColor', blue, 'EdgeColor', 'w', 'FaceAlpha', 1);
+            xlabel(ax, labels{k});
+        end
+    else
+        bar(ax, counties_per_region, 0.6, 'FaceColor', blue, 'EdgeColor', 'none');
+        set(ax, 'XTickLabel', {'NE', 'NC', 'S', 'W'});
+        xlabel(ax, 'Geographic region');
+    end
+    if mod(k, 5) == 1, ylabel(ax, 'Counties'); end %% CHECK IF THIS IS COUNTS OR COUNTIES
+    set(ax, axStyle{:});
+end
