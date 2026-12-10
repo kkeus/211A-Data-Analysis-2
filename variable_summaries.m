@@ -8,6 +8,7 @@
     % X:                 All selected quantitative data (array)
     % Xpred:             Quantitative predictor data
     % Y:                 Crime rate data (array)
+    % D:                 Table of candidate predictors for regression models (table)
 
 % Output Variables
     % r:                Pearson correlation of untransformed variables (array)
