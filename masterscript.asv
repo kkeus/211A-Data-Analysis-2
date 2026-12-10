@@ -1,5 +1,5 @@
 %% 211A Data Analysis 2 - Master Script
-% kkeus
+% karina, sam, and natella
 
 %% Initialization:
 
@@ -70,7 +70,9 @@ labels = {'Number of crimes per 1,000 population', 'Land area (square miles)', '
     'Per capita income ($1,000s)', 'Total personal income ($ billions)'};
 scale = containers.Map({'pop', 'pcincome', 'totalinc'}, {1e-6, 1e-3, 1e-3});   % to the units in the labels
 decades = {[10 1000 100000], {'10', '1,000', '100,000'}};
-logTicks = containers.Map({'area', 'pop', 'density', 'totalinc'}, ...
+
+logged = {'area', 'pop', 'density', 'totalinc'}; % selected log variables
+logTicks = containers.Map(logged, ...
     {decades, {[0.1 1 10], {'0.1', '1', '10'}}, decades, {[1 10 100 1000], {'1', '10', '100', '1,000'}}});
 
 % Create Figure 1:
@@ -84,7 +86,6 @@ tl = tiledlayout(f, 3, 5, 'TileSpacing', 'compact', 'Padding', 'compact');
 for k = 1:numQuant+1
     ax = nexttile(tl);
     if k <= numQuant % ID quant variables
-
         v = T.(vars{k, 1}); % extract variables
         if isKey(scale, vars{k, 1}), v = v*scale(vars{k, 1}); end
        
@@ -110,3 +111,36 @@ for k = 1:numQuant+1
     if mod(k, 5) == 1, ylabel(ax, 'Counties'); end 
     set(ax, axStyle{:}); % apply axis style to all
 end
+
+%% Table 2: Correlations with Crime Rate
+
+% Select predictors of interest by excluding the response variable
+predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+
+Xpred = T{:, predictorVars(:,1)'}; % X data for predictors
+Y = T.crm1000; % CRM 1000 data
+
+% Pearson correlation with untransformed predictors
+[r, p] = corr(Xpred, Y);
+
+% Identify predictors selected for log transformation
+isLog = ismember(predictorVars(:,1), logged); % grab indices
+
+% Preallocate log correlations
+r_log = nan(size(r));
+p_log = nan(size(p));
+
+% Pearson correlation with log transformed variables
+[r_log(isLog), p_log(isLog)] = corr(log10(Xpred(:,isLog)), Y);
+
+% OUTPUT TABLE: Correlation
+Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
+    'VariableNames', {'Variable', 'r', 'r', 'r (log', 'p (log'})
+
+
+
+
+% Kings County, NY
+kings = T.cty == "Kings" & T.state == "NY"; % Identify indices of Kings, NY
+
+

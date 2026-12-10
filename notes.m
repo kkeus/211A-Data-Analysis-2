@@ -12,14 +12,14 @@
 %% thoughts
 
 % log scale helps with skewness (report high skewness)
+
 %% things I changed
     
     % import csv directly assuming its within the open folder
 
 %% to-do list
 
-    % change crm1000 vairable to match assignment of CRM_1000
-    % confirm if counties is counts or not
+% SAVE OUTPUT VARIABLES FOR EVERYONE
 
 %% figures to add
 
