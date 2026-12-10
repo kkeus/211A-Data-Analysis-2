@@ -70,7 +70,9 @@ labels = {'Number of crimes per 1,000 population', 'Land area (square miles)', '
     'Per capita income ($1,000s)', 'Total personal income ($ billions)'};
 scale = containers.Map({'pop', 'pcincome', 'totalinc'}, {1e-6, 1e-3, 1e-3});   % to the units in the labels
 decades = {[10 1000 100000], {'10', '1,000', '100,000'}};
-logTicks = containers.Map({'area', 'pop', 'density', 'totalinc'}, ...
+
+logged = {'area', 'pop', 'density', 'totalinc'}; % selected log variables
+logTicks = containers.Map(logged, ...
     {decades, {[0.1 1 10], {'0.1', '1', '10'}}, decades, {[1 10 100 1000], {'1', '10', '100', '1,000'}}});
 
 % Create Figure 1:
@@ -122,7 +124,6 @@ Y = T.crm1000; % CRM 1000 data
 [r, p] = corr(Xpred, Y);
 
 % Identify predictors selected for log transformation
-logged = {'area', 'pop', 'density', 'totalinc'}; % selected log variables
 isLog = ismember(predictorVars(:,1), logged); % grab indices
 
 % Preallocate log correlations
