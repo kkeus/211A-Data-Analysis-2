@@ -9,6 +9,9 @@
 % (5) multicollinearity, and 
 % (6) possible violations of regression model assumptions
 
+%% thoughts
+
+% log scale helps with skewness (report high skewness)
 %% things I changed
     
     % import csv directly assuming its within the open folder
@@ -17,3 +20,6 @@
 
     % change crm1000 vairable to match assignment of CRM_1000
     % confirm if counties is counts or not
+
+%% figures to add
+

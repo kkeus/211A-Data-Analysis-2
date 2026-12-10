@@ -16,14 +16,14 @@ axStyle = {'Box', 'off', 'TickDir', 'out', ...
 %% Data Import & Set Up
 
 % import csv of crime data
-T = readtable("cdi_data-2.csv"); 
+T = readtable("cdi_data-2.csv", 'TextType', 'string'); 
 
 T.crm1000 = T.crimes./T.pop*1000;    % number of crimes per 1,000 population (CRM_1000)
 T.density = T.pop./T.area;           % people per square mile
 T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
 T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
 
-%% Table 1: Summary Statistics
+%% Table 1: Summary of Quantitative Statistics
 
 % vars selects variables of interest/ attaches them to full variable name
 vars = {'crm1000', 'Number of crimes per 1,000 population'; 'area', 'Land area (square miles)'; ...
@@ -35,18 +35,29 @@ vars = {'crm1000', 'Number of crimes per 1,000 population'; 'area', 'Land area (
     'unemp', 'Percent unemployment'; 'pcincome', 'Per capita income ($)'; ...
     'totalinc', 'Total personal income ($ millions)'};
 
-
-% X takes all rows from T and indexes just the columns of interest in vars
+% Extract quantitative variables of interest
 X = T{:, vars(:, 1)'}; % selected data
-Table1 = table(vars(:, 2), sum(~isnan(X))', mean(X)', std(X)', min(X)', ...
-    max(X)', skewness(X, 0)', ...
-    'VariableNames', {'Variable', 'n', 'Mean', 'SD', 'Min', 'Max', 'Skew'});
-counties_per_region = accumarray(T.region, 1)';   % 1 Northeast, 2 North Central, 3 South, 4 West
 
+% Calculate quartiles
+quartiles = prctile(X, [25 50 75]);
+
+% Create output table
+Table1 = table(vars(:, 2), sum(~isnan(X))', mean(X)', std(X)', min(X)', max(X)', ...
+    quartiles(1,:)', quartiles(2,:)', quartiles(3,:)', skewness(X, 0)', ...
+    'VariableNames', {'Variable', 'n', 'Mean', 'SD', 'Min', 'Max', 'Q1', ...
+    'Median', 'Q3', 'Skew'});
 disp(Table1)
-disp(counties_per_region)
+%writetable(Table1, "Table 1A: Summary Statistics.xlsx")
 
-%writetable(Table1, "Table 1: Summary Statistics.xlsx")
+% Summary Region Statistics
+regionNames = ["Northeast"; "North Central"; "South"; "West"];
+counties_per_region = accumarray(T.region, 1, [4 1])';   % 1 Northeast, 2 North Central, 3 South, 4 West
+
+Table1_region = table(regionNames, counties_per_region', ...
+    (100*counties_per_region/height(T))', ...
+    'VariableNames', {'Region', 'n', 'Percent'});
+disp(Table1_region)
+%writetable(Table1_region, "Table 1B: Region Summary.xlsx")
 
 %% Figure 1: Summary Histograms & Bar Chart
 
