@@ -8,6 +8,8 @@ clearvars; close all; clc
 
 % visuals:
 blue = [39 116 174]/255;
+grey = [0.35 0.35 0.35];
+
 axStyle = {'Box', 'off', 'TickDir', 'out', ...
     'FontName', 'Arial', 'FontSize', 10, ...
     'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], ...
@@ -115,7 +117,8 @@ end
 %% Table 2: Correlations with Crime Rate
 
 % Select predictors of interest by excluding the response variable
-predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+isPredictor = ~strcmp(vars(:,1), 'crm1000'); % predictor indices
+predictorVars = vars(isPredictor, :);
 
 Xpred = T{:, predictorVars(:,1)'}; % X data for predictors
 Y = T.crm1000; % CRM 1000 data
@@ -155,5 +158,13 @@ kings = T.cty == "Kings" & T.state == "NY";
 disp(r_density_without_Kings)
 disp(rLog_density_without_Kings)
 
+%% Figure 2: Pairwise Relationships with Crime Rate
+
+% Select axis labels corresponding to predictors
+predictorLabels = labels(isPredictor); 
+numPred = size(predictorVars, 1);
+
+% Calculate mean crime rate for each geographic region
+mean_regionCrime = accumarray(T.region, Y, [4 1], @mean);
 
 
