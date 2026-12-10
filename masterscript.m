@@ -116,4 +116,5 @@ end
 kings = T.cty == "Kings" & T.state == "NY";
 
 % Select predictors of interest by excluding the response variable
-predictorVars = vars(~strcmp(vars(:,1), 'crm1000'), :);
+predictorVars = vars(2:end,:);
+
