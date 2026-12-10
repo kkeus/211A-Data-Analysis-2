@@ -8,3 +8,7 @@
 % (4) influential observations, 
 % (5) multicollinearity, and 
 % (6) possible violations of regression model assumptions
+
+%% things I changed
+
+% import csv directly assuming its within the open folder
