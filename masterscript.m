@@ -339,3 +339,37 @@ text(ax, Table3.adj_R2 + 0.01, ...
 set(ax, axStyle{:});
 
 
+
+
+% %% Reduced model: stepwise selection from all predictors, then the partial F-test for the dropped ones
+% step_model = stepwiselm(D, forms{end, 2}, 'Lower', 'crm1000 ~ 1', 'Upper', forms{end, 2}, ...
+%     'PEnter', 0.05, 'PRemove', 0.10, 'Verbose', 0)
+% reduced_form = 'crm1000 ~ logpop + logdensity + pop18 + beds1000 + poverty + regionC';
+% reduced = fitlm(D, reduced_form)
+% F_dropped = ((reduced.SSE-full_model.SSE)/(reduced.DFE-full_model.DFE))/(full_model.SSE/full_model.DFE)
+% df_dropped = [reduced.DFE-full_model.DFE full_model.DFE]
+% p_dropped = fcdf(F_dropped, df_dropped(1), df_dropped(2), 'upper')
+
+% % %% Table 4
+% CI = coefCI(reduced);
+% Table4 = table(reduced.CoefficientNames', reduced.Coefficients.Estimate, reduced.Coefficients.SE, ...
+%     reduced.Coefficients.tStat, reduced.Coefficients.pValue, CI(:, 1), CI(:, 2), ...
+%     'VariableNames', {'Term', 'b', 'se', 't', 'p', 'CI_low', 'CI_high'})
+% 
+% %% Added terms, each tested against the reduced model with all counties and without Kings County
+% extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
+%     'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
+%     'poverty squared', [reduced_form ' + poverty^2']; ...
+%     'aged 18-34 squared', [reduced_form ' + pop18^2']};
+% reduced_k = fitlm(D(~kings, :), reduced_form);
+% Table5 = table('Size', [size(extra, 1) 6], 'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
+%     'VariableNames', {'Added_term', 'df', 'F', 'p', 'F_without_Kings', 'p_without_Kings'});
+% for k = 1:size(extra, 1)
+%     m = fitlm(D, extra{k, 2});
+%     mk = fitlm(D(~kings, :), extra{k, 2});
+%     df = reduced.DFE-m.DFE;
+%     F = ((reduced.SSE-m.SSE)/df)/(m.SSE/m.DFE);
+%     Fk = ((reduced_k.SSE-mk.SSE)/df)/(mk.SSE/mk.DFE);
+%     Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
+% end
+% Table5

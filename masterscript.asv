@@ -331,4 +331,30 @@ xlabel(ax, 'Adjusted R^2');
 % ADDED: ANNOTATE BARS WITH ADJUSTED R2 VALUES
 text(ax, Table3.adj_R2 + 0.01, ...
     (1:height(Table3))', ...
-    compose('%.3f', Table3.adj_R2), 
+    compose('%.3f', Table3.adj_R2), ...
+    'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 10);
+
+% apply consistent axis formatting
+set(ax, axStyle{:});
+
+%% Reduced model: stepwise selection from all predictors, then the partial F-test for the dropped ones
+step_model = stepwiselm(D, forms{end, 2}, 'Lower', 'crm1000 ~ 1', 'Upper', forms{end, 2}, ...
+    'PEnter', 0.05, 'PRemove', 0.10, 'Verbose', 0)
+reduced_form = 'crm1000 ~ logpop + logdensity + pop18 + beds1000 + poverty + regionC';
+reduced = fitlm(D, reduced_form)
+F_dropped = ((reduced.SSE-full_model.SSE)/(reduced.DFE-full_model.DFE))/(full_model.SSE/full_model.DFE)
+df_dropped = [reduced.DFE-full_model.DFE full_model.DFE]
+p_dropped = fcdf(F_dropped, df_dropped(1), df_dropped(2), 'upper')
+
+
+
+
+
+
+
+%% Table 4
+CI = coefCI(reduced);
+Table4 = table(reduced.CoefficientNames', reduced.Coefficients.Estimate, reduced.Coefficients.SE, ...
+    reduced.Coefficients.tStat, reduced.Coefficients.pValue, CI(:, 1), CI(:, 2), ...
+    'VariableNames', {'Term', 'b', 'se', 't', 'p', 'CI_low', 'CI_high'})
