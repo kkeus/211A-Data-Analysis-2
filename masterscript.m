@@ -139,9 +139,21 @@ Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
 disp(Table2)
 %writetable(Table2, "Table 2: Correlations with Crime Rate.xlsx")
 
+% Selectivity Analysis: Kings County, NY
 
+% Identify indices of Kings, NY
+kings = T.cty == "Kings" & T.state == "NY"; 
 
-% Kings County, NY
-kings = T.cty == "Kings" & T.state == "NY"; % Identify indices of Kings, NY
+% Correlation between density and crime rate w/o kings county
+[r_density_without_Kings, p_density_without_Kings] = ...
+    corr(T.density(~kings), Y(~kings));
+
+% Correlation using log-transformed density w/o kings county
+[rLog_density_without_Kings, pLog_density_without_Kings] = ...
+    corr(log10(T.density(~kings)), Y(~kings));
+
+disp(r_density_without_Kings)
+disp(rLog_density_without_Kings)
+
 
 
