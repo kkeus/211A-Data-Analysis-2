@@ -73,31 +73,39 @@ decades = {[10 1000 100000], {'10', '1,000', '100,000'}};
 logTicks = containers.Map({'area', 'pop', 'density', 'totalinc'}, ...
     {decades, {[0.1 1 10], {'0.1', '1', '10'}}, decades, {[1 10 100 1000], {'1', '10', '100', '1,000'}}});
 
-% create figure (14 histograms of quant data and one categorical bar chart)
-f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 1500 900]);
+% Create Figure 1:
+numQuant = size(vars,1); % number of quantitative variables
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1500 900]);
 if exist('theme', 'file'), theme(f, 'light'); end
+
 tl = tiledlayout(f, 3, 5, 'TileSpacing', 'compact', 'Padding', 'compact');
-for k = 1:15
+
+for k = 1:numQuant+1
     ax = nexttile(tl);
-    if k <= 14
-        v = T.(vars{k, 1});
+    if k <= numQuant % ID quant variables
+        v = T.(vars{k, 1}); % extract variables
         if isKey(scale, vars{k, 1}), v = v*scale(vars{k, 1}); end
-        if isKey(logTicks, vars{k, 1})
+       
+        if isKey(logTicks, vars{k, 1}) % plot log histograms
             edges = logspace(log10(min(v))-0.01, log10(max(v))+0.01, 31);
             histogram(ax, v, edges, 'FaceColor', blue, 'EdgeColor', 'w', 'FaceAlpha', 1);
             tk = logTicks(vars{k, 1});
             set(ax, 'XScale', 'log', 'XTick', tk{1}, 'XTickLabel', tk{2});
             xlim(ax, tk{1}([1 end]));
             xlabel(ax, {labels{k}, '(log scale)'});
-        else
+        else % plot linear histograms
             histogram(ax, v, 30, 'FaceColor', blue, 'EdgeColor', 'w', 'FaceAlpha', 1);
             xlabel(ax, labels{k});
         end
-    else
+    
+    else % bar chart for region variable
         bar(ax, counties_per_region, 0.6, 'FaceColor', blue, 'EdgeColor', 'none');
-        set(ax, 'XTickLabel', {'NE', 'NC', 'S', 'W'});
+        set(ax, 'XTick', 1:4, 'XTickLabel', {'NE', 'NC', 'S', 'W'});
         xlabel(ax, 'Geographic region');
     end
-    if mod(k, 5) == 1, ylabel(ax, 'Counties'); end %% CHECK IF THIS IS COUNTS OR COUNTIES
-    set(ax, axStyle{:});
+    
+    % label y axis on first column
+    if mod(k, 5) == 1, ylabel(ax, 'Counties'); end 
+    set(ax, axStyle{:}); % apply axis style to all
 end
