@@ -3,10 +3,15 @@
 
 %% Initialization:
 
+% prepare workspace
+clearvars; close all; clc
+
 % visuals:
 blue = [39 116 174]/255;
-axStyle = {'Box', 'off', 'TickDir', 'out', 'FontName', 'Arial', 'FontSize', 10, ...
-    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], 'LineWidth', 0.8};
+axStyle = {'Box', 'off', 'TickDir', 'out', ...
+    'FontName', 'Arial', 'FontSize', 10, ...
+    'XColor', [0.2 0.2 0.2], 'YColor', [0.2 0.2 0.2], ...
+    'LineWidth', 0.8};
 
 %% Data Import & Set Up
 
