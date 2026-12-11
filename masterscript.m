@@ -654,9 +654,23 @@ VIFsummary = table( ...
     'nAbove5', 'nAbove10'});
 disp(VIFsummary)
 
-
-
 %% 8. Sensitivity Analysis
+
+% identify largest cook d counties (3)
+[~, cookOrder] = sort(cooksD, 'descend');
+
+% logical index in original data order
+top3 = false(height(D), 1);
+top3(cookOrder(1:3)) = true;
+
+% display selected counties
+disp(T(top3, {'cty', 'state'}))
+
+
+% top3 = reduced.Diagnostics.CooksDistance > 0.05;
+% T(top3, {'cty', 'state'})      % Kings, St. Louis, Hidalgo
+
+
 
 %% 9. Residual Diagnostics
 
