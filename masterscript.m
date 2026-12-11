@@ -18,14 +18,33 @@ axStyle = {'Box', 'off', 'TickDir', 'out', ...
 %% Data Import & Set Up
 
 % import csv of crime data
-T = readtable("cdi_data-2.csv", 'TextType', 'string'); 
+here = fileparts(mfilename('fullpath'));
+if isempty(here), here = pwd; end
+T = readtable(fullfile(here, 'cdi_data-2.csv'), 'TextType', 'string');
 
-T.crm1000 = T.crimes./T.pop*1000;    % number of crimes per 1,000 population (CRM_1000)
+% derived variables
+T.crm1000 = T.crimes./T.pop*1000;    % crimes per 1,000 population (CRM_1000)
 T.density = T.pop./T.area;           % people per square mile
 T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
 T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
 
-%% Table 1: Summary of Quantitative Statistics
+% log-transformed predictors
+T.logpop = log10(T.pop);            % log population
+T.logdensity = log10(T.density);    % log density
+
+% categorical region variable (Northeast = reference)
+T.regionC = categorical(T.region, 1:4, ...
+    {'Northeast', 'NorthCentral', 'South', 'West'});
+
+% identify Kings County, NY
+kings = T.cty == "Kings" & T.state == "NY";
+
+% data validation
+fprintf('Number of counties: %d\n', height(T));
+fprintf('Missing values: %d\n', sum(sum(ismissing(T))));
+fprintf('Kings County matches: %d\n', sum(kings));
+
+%% 1. Marginal Distributions
 
 % vars selects variables of interest/ attaches them to full variable name
 vars = {'crm1000', 'Number of crimes per 1,000 population'; 'area', 'Land area (square miles)'; ...
@@ -42,6 +61,8 @@ X = T{:, vars(:, 1)'}; % selected data
 
 % Calculate quartiles
 quartiles = prctile(X, [25 50 75]);
+
+%% Table 1: Summary Statistics
 
 % Create output table
 Table1 = table(vars(:, 2), sum(~isnan(X))', mean(X)', std(X)', min(X)', max(X)', ...
@@ -114,6 +135,9 @@ for k = 1:numQuant+1
     set(ax, axStyle{:}); % apply axis style to all
 end
 
+%% 2. Pairwise Relationships
+
+
 %% Table 2: Correlations with Crime Rate
 
 % Select predictors of interest by excluding the response variable
@@ -142,10 +166,7 @@ Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
 disp(Table2)
 %writetable(Table2, "Table 2: Correlations with Crime Rate.xlsx")
 
-% Selectivity Analysis: Kings County, NY
-
-% Identify indices of Kings, NY
-kings = T.cty == "Kings" & T.state == "NY"; 
+% Sensitivity Analysis: Kings County, NY
 
 % Correlation between density and crime rate w/o kings county
 [r_density_without_Kings, p_density_without_Kings] = ...
@@ -187,6 +208,9 @@ for k = 1:numPred+1
 
         % plot individual counties
         scatter(ax, x, Y, 8, grey, 'filled', 'MarkerFaceAlpha', 0.6);
+
+        % highlight King's County
+        scatter(ax, x(kings), Y(kings), 20, blue, 'filled');
 
         if isLog(k)         
             % fit regression with log-transformed predictor
@@ -241,24 +265,21 @@ for k = 1:numPred+1
     hold(ax, 'off')
 end
 
-%% Table 3: Candidate Regression Models
-
-% Log-transform selected quantitative predictors
-T.logpop = log10(T.pop); % log for population
-T.logdensity = log10(T.density); % log for density
-
-% encode geographic region as categorical predictor
-% northeast is reference
-T.regionC = categorical(T.region, 1:4, ...
-    {'Northeast', 'NorthCentral', 'South', 'West'});
+%% 3. Candidate Regression Models
 
 % Select variables for candidate regression models
 modelVars = {'crm1000', 'logpop', 'logdensity', 'pop18', 'pop65', ...
     'docs1000', 'beds1000', 'hsgrad', 'bagrad', 'poverty', ...
     'unemp', 'pcincome', 'regionC'};
 
+%% Table 3: Candidate Regression Models
+
 % Create Data Table for Models
 D = T(:, modelVars);
+
+% confirm complete data for model comparisons
+assert(~any(any(ismissing(D))), ...
+    'Missing values in regression data');
 
 % Create list of candidate models
 modelForms = ...
@@ -338,38 +359,799 @@ text(ax, Table3.adj_R2 + 0.01, ...
 % apply consistent axis formatting
 set(ax, axStyle{:});
 
+%% 4. Reduced Regression Model
+
+% stepwise selection starting with the full model
+step_model = stepwiselm(D, modelForms{end, 2}, ... 
+    'Lower', 'crm1000 ~ 1', ...
+    'Upper', modelForms{end, 2}, ...
+    'PEnter', 0.05, 'PRemove', 0.10, ...
+    'Verbose', 0);
+disp(step_model)
+
+% fit selected reduced model
+reduced_form = ['crm1000 ~ logpop + logdensity + pop18 ' ...
+    '+ beds1000 + poverty + regionC'];
+
+reduced = fitlm(D, reduced_form);
+disp(reduced)
+
+% confirm step model = reduced form
+disp(step_model.Formula)
+disp(reduced.Formula)
+
+% partial F-test for predictors excluded from reduced model
+df_dropped = reduced.DFE - full_model.DFE;
+
+MS_dropped = (reduced.SSE - full_model.SSE)/df_dropped;
+MS_error = full_model.SSE/full_model.DFE;
+
+F_dropped = MS_dropped/MS_error;
+p_dropped = fcdf(F_dropped, df_dropped, full_model.DFE, 'upper');
+
+% display partial F-test results
+fprintf('\nPartial F-Test: Full vs. Reduced Model\n');
+fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
+    df_dropped, full_model.DFE, F_dropped, p_dropped);
+
+%% Table 4: Reduced Model Coefficients
+
+% calculate 95% confidence intervals
+CI = coefCI(reduced);
+
+% extract model coefficients and statistics
+Table4 = table(reduced.CoefficientNames', ...
+    reduced.Coefficients.Estimate, ...
+    reduced.Coefficients.SE, ...
+    reduced.Coefficients.tStat, ...
+    reduced.Coefficients.pValue, ...
+    CI(:,1), CI(:,2), ...
+    'VariableNames', {'Term', 'b', 'SE', 't', 'p', 'CI_low', 'CI_high'});
+disp(Table4)
+
+%writetable(Table4, "Table 4 - Reduced Model Coefficients.xlsx")
+
+% reduced model fit statistics
+ReducedFit = table(...
+    reduced.Rsquared.Ordinary, ...
+    reduced.Rsquared.Adjusted, ...
+    reduced.ModelFitVsNullModel.Fstat, ...
+    reduced.NumEstimatedCoefficients-1, ...
+    reduced.DFE, ...
+    reduced.ModelFitVsNullModel.Pvalue, ...
+    reduced.RMSE, ...
+    'VariableNames', {'R2', 'adj_R2', 'F', 'df1', 'df2', 'p', 's_YX'});
+disp(ReducedFit)
+
+%% 5. Influential Observations
+
+% sample size and number of estimated coefficients
+n = reduced.NumObservations;
+numCoef = reduced.NumEstimatedCoefficients;     % includes intercept 
+numSlopes = numCoef - 1;                        % excludes intercept
+
+% diagnostic thresholds
+studres_cut = 3;
+lev_cut     = 2*(numCoef)/n;
+cooks_cut   = 4/n;
+dffits_cut  = 2*sqrt(numSlopes/n);
+dfbetas_cut = 2/sqrt(n);
+
+% extract diagnostic statistics
+studRes = reduced.Residuals.Studentized;
+leverage = reduced.Diagnostics.Leverage;
+cooksD = reduced.Diagnostics.CooksDistance;
+dffits = reduced.Diagnostics.Dffits;
+dfbetas = reduced.Diagnostics.Dfbetas;
+
+% maximum absolute DFBETAS across coefficients for each county
+maxDfbetas = max(abs(dfbetas), [], 2);
+
+%% Table 6: Influential Observations
+
+% diagnostic statistics for each county
+Table6 = table(T.cty, T.state, T.crm1000, ...
+    studRes, leverage, cooksD, dffits, maxDfbetas, ...
+    'VariableNames', {'County', 'State', 'Crimerate', 'StudRes', ...
+    'Leverage', 'CooksD', 'DFFITS', 'MaxDFBETAS'});
+
+% identify observations exceeding diagnostic thresholds
+Table6.flagStudRes = abs(Table6.StudRes) > studres_cut;
+Table6.flagLeverage = Table6.Leverage > lev_cut;
+Table6.flagCooksD = Table6.CooksD > cooks_cut;
+Table6.flagDFFITS = abs(Table6.DFFITS) > dffits_cut;
+Table6.flagDFBETAS = Table6.MaxDFBETAS > dfbetas_cut;
+
+% count the number of thresholds exceeded per county
+Table6.nFlags = Table6.flagStudRes + Table6.flagLeverage + ...
+    Table6.flagCooksD + Table6.flagDFFITS + Table6.flagDFBETAS;
+
+% rank counties by cooks distance
+Table6 = sortrows(Table6, 'CooksD', 'descend');
+
+% format county labels
+Table6.Label = replace(Table6.County, ...
+    ["St._Loui", "Los_Ange", "Wyandott"], ...
+    ["St. Louis", "Los Angeles", "Wyandotte"]) ...
+    + ", " + Table6.State;
+
+% display ten counties with highest Cook's distance
+disp(Table6(1:10,:))
+
+% number of counties exceeding each diagnostic threshold
+flagCounts = sum(Table6{:, ...
+    {'flagStudRes', 'flagLeverage', 'flagCooksD', ...
+    'flagDFFITS', 'flagDFBETAS'}}, 1);
+
+DiagnosticSummary = table( ...
+    ["Studentized residual"; "Leverage"; "Cook's distance"; ...
+    "DFFITS"; "DFBETAS"], ...
+    flagCounts', 100*flagCounts'/n, ...
+    'VariableNames', {'Diagnostic', 'nFlagged', 'Percent'});
+disp(DiagnosticSummary)
+
+% select ten counties with highest Cook's distance
+top10 = Table6(1:10,:);
+
+% format diagnostic statistics for reporting
+Report6 = table(top10.Label, ...
+    compose("%.1f", top10.Crimerate), ...
+    compose("%.2f", top10.StudRes), ...
+    compose("%.3f", top10.Leverage), ...
+    compose("%.3f", top10.CooksD), ...
+    compose("%.2f", top10.DFFITS), ...
+    compose("%.2f", top10.MaxDFBETAS), ...
+    compose("%d", top10.nFlags), ...
+    'VariableNames', {'County', 'Crimes per 1,000', 'Studentized residual', ...
+    'Leverage', 'Cook''s distance', 'DFFITS', 'Max abs DFBETAS', 'Cutoffs exceeded'});
+disp(Report6)
+
+%writetable(Report6, fullfile(here, 'Table6.xlsx'));
+
+%% Figure 4: Influential Observations
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 800 500]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+hold(ax, 'on');
+
+% scale marker area according to cooks distance
+sz = 10 + 400*Table6.CooksD/max(Table6.CooksD);
+
+% plot all counties
+scatter(ax, Table6.Leverage, Table6.StudRes, ...
+    sz, grey, 'filled', 'MarkerFaceAlpha', 0.5);
+
+% highlight three counties with highest cook
+top = 1:3;
+scatter(ax, Table6.Leverage(top), Table6.StudRes(top), ...
+    sz(top), blue, 'filled');
+
+% diagnostic thresholds
+yline(ax, [-studres_cut studres_cut], '--', 'Color', grey);
+xline(ax, lev_cut, '--', 'Color', grey);
+
+% label most influential counties
+text(ax, Table6.Leverage(top) + 0.006, ...
+    Table6.StudRes(top), Table6.Label(top), ...
+    'FontName', 'Arial', 'FontSize', 9);
+
+% format axes
+xlabel(ax, 'Leverage');
+ylabel(ax, 'Studentized residual');
+
+xlim(ax, [0 0.2]);
+ylim(ax, [-5 14]);
+
+set(ax, axStyle{:});
+hold(ax, 'off')
+
+%exportgraphics(f, fullfile(here, 'Figure4.png'), 'Resolution', 300);
 
 
+%% 6. Linearity & Additivity
 
-% %% Reduced model: stepwise selection from all predictors, then the partial F-test for the dropped ones
-% step_model = stepwiselm(D, forms{end, 2}, 'Lower', 'crm1000 ~ 1', 'Upper', forms{end, 2}, ...
-%     'PEnter', 0.05, 'PRemove', 0.10, 'Verbose', 0)
-% reduced_form = 'crm1000 ~ logpop + logdensity + pop18 + beds1000 + poverty + regionC';
-% reduced = fitlm(D, reduced_form)
-% F_dropped = ((reduced.SSE-full_model.SSE)/(reduced.DFE-full_model.DFE))/(full_model.SSE/full_model.DFE)
-% df_dropped = [reduced.DFE-full_model.DFE full_model.DFE]
-% p_dropped = fcdf(F_dropped, df_dropped(1), df_dropped(2), 'upper')
+% Additional interaction and quadratic terms
+extraTerms = {
+    'poverty x region',         [reduced_form ' + poverty:regionC']; ...
+    'poverty x log density',    [reduced_form ' + poverty:logdensity']; ...
+    'poverty squared',          [reduced_form ' + poverty^2']; ...
+    'aged 18-34 squared',       [reduced_form ' + pop18^2']};
 
-% % %% Table 4
-% CI = coefCI(reduced);
-% Table4 = table(reduced.CoefficientNames', reduced.Coefficients.Estimate, reduced.Coefficients.SE, ...
-%     reduced.Coefficients.tStat, reduced.Coefficients.pValue, CI(:, 1), CI(:, 2), ...
-%     'VariableNames', {'Term', 'b', 'se', 't', 'p', 'CI_low', 'CI_high'})
+% fit reduced model excluding Kings county
+reduced_k = fitlm(D(~kings, :), reduced_form);
+numExtra = size(extraTerms, 1);
+
+% preallocate summary table
+Table5 = table('Size', [numExtra 6], ...
+    'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
+    'VariableNames', {'Added_term', 'df', 'F', 'p', ...
+    'F_without_Kings', 'p_without_Kings'});
+
+% fit expanded models and conduct partial F tests
+for k = 1:numExtra
+
+    % fit expanded models
+    m = fitlm(D, extraTerms{k, 2});
+    mk = fitlm(D(~kings, :), extraTerms{k, 2});
+
+    % degrees of freedom for added terms
+    df = reduced.DFE-m.DFE;
+    df_k = reduced_k.DFE - mk.DFE;
+
+    % partial F test with all counties
+    F = ((reduced.SSE - m.SSE)/df)/(m.SSE/m.DFE);
+    p_extra = fcdf(F, df, m.DFE, 'upper');
+
+    % partial f test without kings county
+    Fk = ((reduced_k.SSE - mk.SSE)/df_k)/(mk.SSE/mk.DFE);
+    pk_extra = fcdf(Fk, df_k, mk.DFE, 'upper');
+    
+    % confirm equal numerator df
+    assert(df == df_k, 'Difference in model rank');
+
+    % store results
+    Table5(k, :) = { ...
+        string(extraTerms{k, 1}), ...
+        df, F, p_extra, Fk, pk_extra};
+end
+disp(Table5)
+
+%writetable(Table5, fullfile(here, "Table5.xlsx"))
+
+%% 7. Multicollinearity
+
+% create indicator variables for geographic region
+R = dummyvar(D.regionC);       % one 0/1 column per region
+
+
+% exclude Northeast (refernce) 
+region = array2table(R(:, 2:4), ...
+    'VariableNames', {'NorthCentral', 'South', 'West'});
+
+% predictors in full regression model
+Xfull = [D(:, {'logpop', 'logdensity', 'pop18', ...
+    'pop65', 'docs1000', 'beds1000', 'hsgrad', 'bagrad', ...
+    'poverty', 'unemp', 'pcincome'}), region];
+
+% predictors in reduced regression model
+Xred  = [D(:, {'logpop', 'logdensity', 'pop18', ...
+    'beds1000', 'poverty'}), region];
+
+% calculate predictor correlation matrices
+corrFull = corrcoef(Xfull{:,:});
+corrRed  = corrcoef(Xred{:,:});
+
+% calculate variance inflation factors
+vifFull = diag(corrFull \ eye(width(Xfull)));
+vifRed  = diag(corrRed \ eye(width(Xred)));
+
+%% Table 8: Variance inflation factors
+
+% create summary table for full and reduced models
+Table8 = table(Xfull.Properties.VariableNames', ...
+    vifFull, NaN(size(vifFull)), ...
+    'VariableNames', {'Predictor', 'VIF_full', 'VIF_reduced'});
+
+% ID predictors retained in reduced model
+[~, rows] = ismember(Xred.Properties.VariableNames, Table8.Predictor);
+
+% populate vif values for retained predictors
+Table8.VIF_reduced(rows) = vifRed;
+disp(Table8)
+
+%writetable(Table8, fullfile(here, 'Table8.xlsx'));
+
+% summarize multicollinearity across models
+VIFsummary = table( ...
+    ["Full"; "Reduced"], ...
+    [max(vifFull); max(vifRed)], ...
+    [mean(vifFull); mean(vifRed)], ...
+    [sum(vifFull > 5); sum(vifRed > 5)], ...
+    [sum(vifFull > 10); sum(vifRed > 10)], ...
+    'VariableNames', {'Model', 'MaxVIF', 'MeanVIF', ...
+    'nAbove5', 'nAbove10'});
+disp(VIFsummary)
+
+%% 8. Sensitivity Analysis
+
+% identify largest cook d counties (3)
+[~, cookOrder] = sort(cooksD, 'descend');
+
+% logical index in original data order
+top3 = false(height(D), 1);
+top3(cookOrder(1:3)) = true;
+
+% display selected counties
+disp(T(top3, {'cty', 'state'}))
+
+
+% top3 = reduced.Diagnostics.CooksDistance > 0.05;
+% T(top3, {'cty', 'state'})      % Kings, St. Louis, Hidalgo
+% check same value:
+isequal(top3, cooksD > 0.05)
+
+% reduced model excluding kings from section 6
+reduced_noKings = reduced_k;
+
+% reduced model excluding top 3 counties
+reduced_noTop3 = fitlm(D(~top3,:), reduced_form);
+
+%% Table 7: Sensitivity Analysis
+
+% calculate 95% CI
+CI_all = coefCI(reduced);
+CI_noKings = coefCI(reduced_noKings);
+CI_noTop3 = coefCI(reduced_noTop3);
+
+% compare coefficient estimates and confidence intervals
+Table7 = table(reduced.CoefficientNames', ...
+    reduced.Coefficients.Estimate, CI_all, ...
+    reduced_noKings.Coefficients.Estimate, CI_noKings, ...
+    reduced_noTop3.Coefficients.Estimate, CI_noTop3, ...
+    'VariableNames', {'Term', ...
+    'b_all', 'CI_all', ...
+    'b_noKings', 'CI_noKings', ...
+    'b_noTop3', 'CI_noTop3'});
+disp(Table7)
+
+writetable(Table7, fullfile(here, 'Table7.xlsx'));
+
+% format coefficient estimates and 95% CIs for reporting
+Report7 = table(string(reduced.CoefficientNames'), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_all, CI_all(:,1), CI_all(:,2)), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_noKings, CI_noKings(:,1), CI_noKings(:,2)), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_noTop3, CI_noTop3(:,1), CI_noTop3(:,2)), ...
+    'VariableNames', {'Term', 'All counties', ...
+    'Without Kings', 'Without top 3'});
+disp(Report7)
+
+%writetable(Report7, fullfile(here, 'Table7_formatted.xlsx'));
+
+% examine influence on individual regression coefficients
+DFBETAS_top3 = array2table(dfbetas(top3,:), ...
+    'VariableNames', reduced.CoefficientNames, ...
+    'RowNames', cellstr(T.cty(top3) + ", " + T.state(top3)));
+
+disp(DFBETAS_top3)
+
+% compare overall model fit
+sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
+
+sensitivityFit = table( ...
+    ["All counties"; "Without Kings"; "Without top 3"], ...
+    cellfun(@(m) m.NumObservations, sensitivityModels), ...
+    cellfun(@(m) m.Rsquared.Ordinary, sensitivityModels), ...
+    cellfun(@(m) m.Rsquared.Adjusted, sensitivityModels), ...
+    cellfun(@(m) m.RMSE, sensitivityModels), ...
+    'VariableNames', {'Model', 'n', 'R2', 'adj_R2', 's_YX'});
+disp(sensitivityFit)
+
+%% 9. Residual Diagnostics
+
+
+% extract fitted values and raw residuals
+fitted = reduced.Fitted;
+rawRes = reduced.Residuals.Raw;
+
+%% Figure 5: Residual Diagnostics
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1000 450]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 1, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% Panel A: residuals v fitted values
+ax = nexttile(tl);             
+hold(ax, 'on');
+
+% plot residuals for all counties
+scatter(ax, fitted, rawRes, 12, grey, ...
+    'filled', 'MarkerFaceAlpha', 0.6);
+
+% horizontal reference line
+yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+% highlight kings county
+scatter(ax, fitted(kings), rawRes(kings), 20, blue, 'filled')
+
+% label kings
+text(ax, fitted(kings) + 3, rawRes(kings), ...
+    'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+
+% format axes
+xlabel(ax, 'Fitted number of crimes per 1,000 population');
+ylabel(ax, 'Residual');
+set(ax, axStyle{:});
+hold(ax, 'off')
+
+% Panel B:  normal QQ plot
+ax = nexttile(tl);  
+
+% plot studentized residuals against normal quantiles
+h = qqplot(ax, studRes);
+
+% formta data poitns
+set(h(1), 'Marker', '.', 'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+% format reference lines
+set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+% format axes
+title(ax, '');
+xlabel(ax, 'Standard normal quantile');
+ylabel(ax, 'Studentized residual');
+set(ax, axStyle{:});
+
+%exportgraphics(f, fullfile(here, 'Figure5.png'), 'Resolution', 300);
+
+%% Supplementary: Residual Diagnostics Without Kings County
+
+%% 9. Residual Diagnostics
+
+% select models for comparison
+diagnosticModels = {reduced, reduced_noKings};
+
+modelTitles = {
+    sprintf('All counties (n = %d)', reduced.NumObservations), ...
+    sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1100 850]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 2, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% preallocate axes handles
+axResidual = gobjects(2,1);
+axQQ = gobjects(2,1);
+
+for k = 1:2
+
+    % extract model and residuals
+    mdl = diagnosticModels{k};
+    fitted = mdl.Fitted;
+    rawRes = mdl.Residuals.Raw;
+    studentRes = mdl.Residuals.Studentized;
+
+    %% Residuals versus fitted values (top row)
+
+    ax = nexttile(tl, k);
+    axResidual(k) = ax;
+    hold(ax, 'on');
+
+    % plot residuals
+    scatter(ax, fitted, rawRes, 12, grey, ...
+        'filled', 'MarkerFaceAlpha', 0.6);
+
+    % horizontal reference line
+    yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        scatter(ax, fitted(kings), rawRes(kings), ...
+            30, blue, 'filled');
+
+        text(ax, fitted(kings) + 3, rawRes(kings), ...
+            'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+    end
+
+    % format axes
+    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    xlabel(ax, 'Fitted number of crimes per 1,000 population');
+    ylabel(ax, 'Residual');
+
+    set(ax, axStyle{:});
+    hold(ax, 'off');
+
+    %% Normal Q-Q plots (bottom row)
+
+    ax = nexttile(tl, k+2);
+    axQQ(k) = ax;
+
+    % plot studentized residuals against normal quantiles
+    h = qqplot(ax, studentRes);
+
+    % format data points
+    set(h(1), 'Marker', '.', ...
+        'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+    % format reference lines
+    set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        hold(ax, 'on');
+
+        [~, resOrder] = sort(studentRes);
+        kingsRank = find(resOrder == find(kings));
+
+        scatter(ax, h(1).XData(kingsRank), ...
+            h(1).YData(kingsRank), ...
+            30, blue, 'filled');
+
+        hold(ax, 'off');
+    end
+
+    % format axes
+    title(ax, '');
+    xlabel(ax, 'Standard normal quantile');
+    ylabel(ax, 'Studentized residual');
+
+    set(ax, axStyle{:});
+
+end
+
+%% Standardize axes
+
+% match x-axis limits within each row
+linkaxes(axResidual, 'x');
+linkaxes(axQQ, 'x');
+
+% match y-axis limits (maybe)
+% linkaxes(axResidual, 'xy');
+% linkaxes(axQQ, 'xy');
+
+% export figure
+%exportgraphics(f, fullfile(here, 'Figure5.png'), ...
+%    'Resolution', 300);
+
+%% 9. Residual Diagnostics
+
+% confirm Kings County index
+assert(nnz(kings) == 1, 'Kings County not uniquely identified');
+
+% select models for comparison
+diagnosticModels = {reduced, reduced_noKings};
+numDiagnosticModels = numel(diagnosticModels);
+
+% column titles
+modelTitles = {
+    sprintf('All counties (n = %d)', reduced.NumObservations), ...
+    sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1100 850]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 2, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% preallocate axes handles
+axResidual = gobjects(numDiagnosticModels, 1);
+axQQ = gobjects(numDiagnosticModels, 1);
+
+% panel labels
+panelLabels = {'A', 'B', 'C', 'D'};
+
+for k = 1:numDiagnosticModels
+
+    % extract model and residuals
+    mdl = diagnosticModels{k};
+    fitted = mdl.Fitted;
+    rawRes = mdl.Residuals.Raw;
+    studentRes = mdl.Residuals.Studentized;
+
+    % Residuals versus fitted values (top row)
+
+    ax = nexttile(tl, k);
+    axResidual(k) = ax;
+    hold(ax, 'on');
+
+    % plot residuals
+    scatter(ax, fitted, rawRes, 12, grey, ...
+        'filled', 'MarkerFaceAlpha', 0.6);
+
+    % horizontal reference line
+    yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        scatter(ax, fitted(kings), rawRes(kings), ...
+            30, blue, 'filled');
+
+        text(ax, fitted(kings) + 3, rawRes(kings), ...
+            'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+    end
+
+    % format axes
+    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    xlabel(ax, 'Fitted crimes per 1,000 population');
+    ylabel(ax, 'Residual');
+    set(ax, axStyle{:});
+
+    % panel label
+    text(ax, 0.02, 0.97, panelLabels{k}, ...
+        'Units', 'normalized', ...
+        'FontWeight', 'bold', ...
+        'VerticalAlignment', 'top');
+
+    hold(ax, 'off');
+
+    % Normal Q-Q plots (bottom row)
+
+    ax = nexttile(tl, k+2);
+    axQQ(k) = ax;
+
+    % plot studentized residuals against normal quantiles
+    h = qqplot(ax, studentRes);
+
+    % format data points
+    set(h(1), 'Marker', '.', ...
+        'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+    % format reference lines
+    set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        hold(ax, 'on');
+
+        [~, resOrder] = sort(studentRes);
+        kingsRank = find(resOrder == find(kings));
+
+        scatter(ax, h(1).XData(kingsRank), ...
+            h(1).YData(kingsRank), ...
+            30, blue, 'filled');
+
+        hold(ax, 'off');
+    end
+
+    % format axes
+    title(ax, '');
+    xlabel(ax, 'Standard normal quantile');
+    ylabel(ax, 'Studentized residual');
+    set(ax, axStyle{:});
+
+    % panel label
+    text(ax, 0.02, 0.97, panelLabels{k+2}, ...
+        'Units', 'normalized', ...
+        'FontWeight', 'bold', ...
+        'VerticalAlignment', 'top');
+
+end
+
+% standardize horizontal axes within each row
+linkaxes(axResidual, 'x');
+linkaxes(axQQ, 'x');
+
+% standardize vertical axes (maybe)
+% linkaxes(axResidual, 'xy');
+% linkaxes(axQQ, 'xy');
+
+% export figure
+%exportgraphics(f, fullfile(here, 'Figure5.png'), ...
+%    'Resolution', 300);
+
+
+% Figure 5. Residual diagnostics for the reduced multiple linear regression
+% model using all counties (A, C) and excluding Kings County, NY (B, D).
+% Raw residuals are plotted against fitted crime rates (A, B), and normal Q
+% –Q plots display studentized residuals (C, D). Kings County is
+% highlighted in blue. Vertical axis scales differ between models.
+
+% Residual plots suggested heteroscedasticity, while normal Q–Q plots
+% revealed substantial departures from normality in the upper tail (Figure
+% 5). Kings County exhibited an exceptionally large positive studentized
+% residual (12.5). Although excluding Kings County reduced the severity of
+% departures from normality, heteroscedasticity and upper-tail departures
+% persisted.
+
+%% Section 10. Robust statistics inference (HC3)
+
+% %% 10. Robust Statistical Inference (HC3)
 % 
-% %% Added terms, each tested against the reduced model with all counties and without Kings County
-% extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
-%     'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
-%     'poverty squared', [reduced_form ' + poverty^2']; ...
-%     'aged 18-34 squared', [reduced_form ' + pop18^2']};
-% reduced_k = fitlm(D(~kings, :), reduced_form);
-% Table5 = table('Size', [size(extra, 1) 6], 'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
-%     'VariableNames', {'Added_term', 'df', 'F', 'p', 'F_without_Kings', 'p_without_Kings'});
-% for k = 1:size(extra, 1)
-%     m = fitlm(D, extra{k, 2});
-%     mk = fitlm(D(~kings, :), extra{k, 2});
-%     df = reduced.DFE-m.DFE;
-%     F = ((reduced.SSE-m.SSE)/df)/(m.SSE/m.DFE);
-%     Fk = ((reduced_k.SSE-mk.SSE)/df)/(mk.SSE/mk.DFE);
-%     Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
-% end
-% Table5
+% % construct reduced model design matrix
+% X = [ones(height(D),1), Xred{:,:}];
+% 
+% % verify coefficient ordering
+% designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
+% designTerms = replace(designTerms, ...
+%     ["NorthCentral", "South", "West"], ...
+%     ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
+% 
+% assert(isequal(designTerms(:), ...
+%     string(reduced.CoefficientNames(:))), ...
+%     'Design matrix and coefficient ordering do not match')
+% 
+% % extract residuals and leverage from reduced model
+% e = reduced.Residuals.Raw;
+% h = reduced.Diagnostics.Leverage;
+% 
+% % HC3 residual variance adjustment
+% omega = (e./(1-h)).^2;
+% 
+% % calculate HC3 covariance matrix
+% XtX_inv = (X'*X)\eye(size(X,2));
+% covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
+% 
+% % calculate robust standard errors
+% seHC3 = sqrt(diag(covHC3));
+% 
+% % extract coefficient estimates
+% b = reduced.Coefficients.Estimate;
+% 
+% % robust t-statistics
+% tHC3 = b./seHC3;
+% 
+% % robust p-values (two-sided)
+% df = reduced.DFE;
+% pHC3 = 2*tcdf(-abs(tHC3), df);
+% 
+% % robust 95% confidence intervals
+% tcrit = tinv(0.975, df);
+% 
+% CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
+% 
+% %% Table 9: Conventional vs. Robust Inference
+% 
+% Table9 = table( ...
+%     reduced.CoefficientNames', ...
+%     b, ...
+%     reduced.Coefficients.SE, ...
+%     seHC3, ...
+%     reduced.Coefficients.pValue, ...
+%     pHC3, ...
+%     coefCI(reduced), ...
+%     CI_HC3, ...
+%     'VariableNames', {'Term', 'b', ...
+%     'SE_OLS', 'SE_HC3', ...
+%     'p_OLS', 'p_HC3', ...
+%     'CI_OLS', 'CI_HC3'});
+% 
+% % percentage change in standard errors
+% Table9.SE_pctChange = ...
+%     100*(Table9.SE_HC3./Table9.SE_OLS - 1);
+% 
+% % identify changes in statistical significance
+% Table9.sig_OLS = Table9.p_OLS < 0.05;
+% Table9.sig_HC3 = Table9.p_HC3 < 0.05;
+% 
+% Table9.sigChanged = Table9.sig_OLS ~= Table9.sig_HC3;
+% 
+% disp(Table9)
+% 
+% % display coefficients with changed significance
+% disp(Table9(Table9.sigChanged,:))
+% 
+% %writetable(Table9, fullfile(here, 'Table9.xlsx'));
+% 
+% % verify design matrix reproduces fitted values
+% assert(max(abs(X*b - reduced.Fitted)) < 1e-6, ...
+%     'Design matrix does not reproduce fitted values');
+% 
+% 
+% %% Revised Table 4: Reduced Model with HC3 Inference
+% 
+% Table4_HC3 = table( ...
+%     reduced.CoefficientNames', ...
+%     b, seHC3, tHC3, pHC3, ...
+%     CI_HC3(:,1), CI_HC3(:,2), ...
+%     'VariableNames', {'Term', 'b', 'SE_HC3', ...
+%     't_HC3', 'p_HC3', 'CI_low', 'CI_high'});
+% 
+% disp(Table4_HC3)
+% 
+% %writetable(Table4_HC3, fullfile(here, 'Table4_HC3.xlsx'));
+% 
+% %% INTERNAL FUNCTIONS
+% 
+% % function covHC3 = calculateHC3(mdl, X)
+% % 
+% % function [F, p] = robustFtest(mdl, covHC3, R)
