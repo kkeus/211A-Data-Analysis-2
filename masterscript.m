@@ -737,16 +737,8 @@ disp(sensitivityFit)
 
 %% 9. Residual Diagnostics
 
-% extract fitted values and raw residuals
-fitted = reduced.Fitted;
-rawRes = reduced.Residuals.Raw;
-
-% select models for comparison
-diagnosticModels = {reduced, reduced_noKings};
-
-modelTitles = {
-    sprintf('All counties (n = %d)', reduced.NumObservations), ...
-    sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
+% confirm Kings County index
+assert(nnz(kings) == 1, 'Kings County not uniquely identified');
 
 % select models for comparison
 diagnosticModels = {reduced, reduced_noKings};
@@ -783,7 +775,6 @@ for k = 1:numDiagnosticModels
     studentRes = mdl.Residuals.Studentized;
 
     % Residuals versus fitted values (top row)
-
     ax = nexttile(tl, k);
     axResidual(k) = ax;
     hold(ax, 'on');
@@ -805,7 +796,8 @@ for k = 1:numDiagnosticModels
     end
 
     % format axes
-    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    title(ax, modelTitles{k}, 'FontWeight', 'bold', ...
+        'FontName', 'Arial', 'FontSize', 12);
     xlabel(ax, 'Fitted crimes per 1,000 population');
     ylabel(ax, 'Residual');
     set(ax, axStyle{:});
