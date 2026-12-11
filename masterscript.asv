@@ -924,26 +924,20 @@ assert(max(abs(sum(Qhc.^2,2)-h)) < 1e-8, 'Leverage mismatch') % verify leverage
 A = Rhc \ (Qhc' .* sqrt(omega)');
 covHC3 = A*A';
 
-XtX_inv = (X'*X)\eye(size(X,2));
-covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
-
-% calculate robust standard errors
+% robust standard errors
 seHC3 = sqrt(diag(covHC3));
 
 % extract coefficient estimates
 b = reduced.Coefficients.Estimate;
 
-% robust t-statistics
-tHC3 = b./seHC3;
-
-% robust p-values (two-sided)
+% robust p values two sided
 df = reduced.DFE;
 pHC3 = 2*tcdf(-abs(tHC3), df);
 
 % robust 95% confidence intervals
 tcrit = tinv(0.975, df);
-
 CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
+
 
 %% Table 9: Conventional vs. Robust Inference
 
@@ -961,7 +955,7 @@ Table9 = table( ...
     'p_OLS', 'p_HC3', ...
     'CI_OLS', 'CI_HC3'});
 
-% percentage change in standard errors
+% prct change in standard errors
 Table9.SE_pctChange = ...
     100*(Table9.SE_HC3./Table9.SE_OLS - 1);
 
