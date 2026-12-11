@@ -383,14 +383,20 @@ disp(reduced)
 % confirm step model = reduced form
 disp(step_model.Formula)
 disp(reduced.Formula)
+
+% confirm identical coefficient terms
 assert(isequal(sort(string(step_model.CoefficientNames(:))), ...
     sort(string(reduced.CoefficientNames(:)))), ...
     'Stepwise terms differ from the specified reduced model.')
+
+% confirm identical fitted values
 assert(max(abs(step_model.Fitted - reduced.Fitted)) < 1e-6, ...
     'Stepwise and reduced fitted values differ.')
 
 % partial F-test for predictors excluded from reduced model
 df_dropped = reduced.DFE - full_model.DFE;
+assert(df_dropped == 6 && full_model.NumObservations == reduced.NumObservations, ...
+    'Check full and reduced model ranks and samples.') % check expected diff in df
 
 MS_dropped = (reduced.SSE - full_model.SSE)/df_dropped;
 MS_error = full_model.SSE/full_model.DFE;
@@ -886,8 +892,6 @@ linkaxes(axQQ, 'x');
 
 %% Section 10. Robust statistics inference (HC3)
 
-% %% 10. Robust Statistical Inference (HC3)
-
 % construct reduced model design matrix
 X = [ones(height(D),1), Xred{:,:}];
 
@@ -896,7 +900,6 @@ designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
 designTerms = replace(designTerms, ...
     ["NorthCentral", "South", "West"], ...
     ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
-
 assert(isequal(designTerms(:), ...
     string(reduced.CoefficientNames(:))), ...
     'Design matrix and coefficient ordering do not match')
@@ -905,30 +908,36 @@ assert(isequal(designTerms(:), ...
 e = reduced.Residuals.Raw;
 h = reduced.Diagnostics.Leverage;
 
+% verify fitted values
+assert(max(abs(X*reduced.Coefficients.Estimate - reduced.Fitted)) < 1e-6, ...
+    'Design matrix does not reproduce fitted values.')
+
 % HC3 residual variance adjustment
 omega = (e./(1-h)).^2;
+assert(all(h < 1) && rank(X) == size(X,2), 'Check leverage and rank.') % confirm full rank/valid leverage
 
-% calculate HC3 covariance matrix
-XtX_inv = (X'*X)\eye(size(X,2));
-covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
+%QR decomp
+[Qhc, Rhc] = qr(X,0);
+assert(max(abs(sum(Qhc.^2,2)-h)) < 1e-8, 'Leverage mismatch') % verify leverage
 
-% calculate robust standard errors
+% calc HC3 covariance matrix
+A = Rhc \ (Qhc' .* sqrt(omega)');
+covHC3 = A*A';
+
+% robust standard errors
 seHC3 = sqrt(diag(covHC3));
 
 % extract coefficient estimates
 b = reduced.Coefficients.Estimate;
 
-% robust t-statistics
-tHC3 = b./seHC3;
-
-% robust p-values (two-sided)
+% robust p values two sided
 df = reduced.DFE;
 pHC3 = 2*tcdf(-abs(tHC3), df);
 
 % robust 95% confidence intervals
 tcrit = tinv(0.975, df);
-
 CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
+
 
 %% Table 9: Conventional vs. Robust Inference
 
@@ -946,7 +955,7 @@ Table9 = table( ...
     'p_OLS', 'p_HC3', ...
     'CI_OLS', 'CI_HC3'});
 
-% percentage change in standard errors
+% % change in standard errors
 Table9.SE_pctChange = ...
     100*(Table9.SE_HC3./Table9.SE_OLS - 1);
 

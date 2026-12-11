@@ -384,8 +384,19 @@ disp(reduced)
 disp(step_model.Formula)
 disp(reduced.Formula)
 
+% confirm identical coefficient terms
+assert(isequal(sort(string(step_model.CoefficientNames(:))), ...
+    sort(string(reduced.CoefficientNames(:)))), ...
+    'Stepwise terms differ from the specified reduced model.')
+
+% confirm identical fitted values
+assert(max(abs(step_model.Fitted - reduced.Fitted)) < 1e-6, ...
+    'Stepwise and reduced fitted values differ.')
+
 % partial F-test for predictors excluded from reduced model
 df_dropped = reduced.DFE - full_model.DFE;
+assert(df_dropped == 6 && full_model.NumObservations == reduced.NumObservations, ...
+    'Check full and reduced model ranks and samples.') % check expected diff in df
 
 MS_dropped = (reduced.SSE - full_model.SSE)/df_dropped;
 MS_error = full_model.SSE/full_model.DFE;
@@ -700,7 +711,7 @@ Table7 = table(reduced.CoefficientNames', ...
     'b_noTop3', 'CI_noTop3'});
 disp(Table7)
 
-writetable(Table7, fullfile(here, 'Table7.xlsx'));
+%writetable(Table7, fullfile(here, 'Table7.xlsx'));
 
 % format coefficient estimates and 95% CIs for reporting
 Report7 = table(string(reduced.CoefficientNames'), ...
@@ -746,7 +757,7 @@ numDiagnosticModels = numel(diagnosticModels);
 
 % column titles
 modelTitles = {
-    sprintf('All counties (n = %d)', reduced.NumObservations), 'FontWeight,, ...
+    sprintf('All counties (n = %d)', reduced.NumObservations), ...
     sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
 
 %% Figure 5: Residual Diagnostics
@@ -796,7 +807,8 @@ for k = 1:numDiagnosticModels
     end
 
     % format axes
-    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    title(ax, modelTitles{k}, 'FontWeight', 'bold', ...
+        'FontName', 'Arial', 'FontSize', 12);
     xlabel(ax, 'Fitted crimes per 1,000 population');
     ylabel(ax, 'Residual');
     set(ax, axStyle{:});
@@ -880,8 +892,6 @@ linkaxes(axQQ, 'x');
 
 %% Section 10. Robust statistics inference (HC3)
 
-% %% 10. Robust Statistical Inference (HC3)
-
 % construct reduced model design matrix
 X = [ones(height(D),1), Xred{:,:}];
 
@@ -890,7 +900,6 @@ designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
 designTerms = replace(designTerms, ...
     ["NorthCentral", "South", "West"], ...
     ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
-
 assert(isequal(designTerms(:), ...
     string(reduced.CoefficientNames(:))), ...
     'Design matrix and coefficient ordering do not match')
@@ -899,10 +908,22 @@ assert(isequal(designTerms(:), ...
 e = reduced.Residuals.Raw;
 h = reduced.Diagnostics.Leverage;
 
+% verify fitted values
+assert(max(abs(X*reduced.Coefficients.Estimate - reduced.Fitted)) < 1e-6, ...
+    'Design matrix does not reproduce fitted values.')
+
 % HC3 residual variance adjustment
 omega = (e./(1-h)).^2;
+assert(all(h < 1) && rank(X) == size(X,2), 'Check leverage and rank.') % confirm full rank/valid leverage
 
-% calculate HC3 covariance matrix
+%QR decomp
+[Qhc, Rhc] = qr(X,0);
+assert(max(abs(sum(Qhc.^2,2)-h)) < 1e-8, 'Leverage mismatch') % verify leverage
+
+% calc HC3 covariance matrix
+A = Rhc \ (Qhc' .* sqrt(omega)');
+covHC3 = A*A';
+
 XtX_inv = (X'*X)\eye(size(X,2));
 covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
 
