@@ -176,8 +176,12 @@ disp(Table2)
 [rLog_density_without_Kings, pLog_density_without_Kings] = ...
     corr(log10(T.density(~kings)), Y(~kings));
 
+% pearson correlations between quant variables
+[r_all, p_all] = corr(X);
+
 disp(r_density_without_Kings)
 disp(rLog_density_without_Kings)
+
 
 %% Figure 2: Pairwise Relationships with Crime Rate
 
