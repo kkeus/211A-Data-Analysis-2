@@ -454,36 +454,36 @@ maxDfbetas = max(abs(dfbetas), [], 2);
 %% Table 6: Influential Observations
 
 % diagnostic statistics for each county
-Table6 = table(T.cty, T.state, T.crm1000, ...
+Table5 = table(T.cty, T.state, T.crm1000, ...
     studRes, leverage, cooksD, dffits, maxDfbetas, ...
     'VariableNames', {'County', 'State', 'Crimerate', 'StudRes', ...
     'Leverage', 'CooksD', 'DFFITS', 'MaxDFBETAS'});
 
 % identify observations exceeding diagnostic thresholds
-Table6.flagStudRes = abs(Table6.StudRes) > studres_cut;
-Table6.flagLeverage = Table6.Leverage > lev_cut;
-Table6.flagCooksD = Table6.CooksD > cooks_cut;
-Table6.flagDFFITS = abs(Table6.DFFITS) > dffits_cut;
-Table6.flagDFBETAS = Table6.MaxDFBETAS > dfbetas_cut;
+Table5.flagStudRes = abs(Table5.StudRes) > studres_cut;
+Table5.flagLeverage = Table5.Leverage > lev_cut;
+Table5.flagCooksD = Table5.CooksD > cooks_cut;
+Table5.flagDFFITS = abs(Table5.DFFITS) > dffits_cut;
+Table5.flagDFBETAS = Table5.MaxDFBETAS > dfbetas_cut;
 
 % count the number of thresholds exceeded per county
-Table6.nFlags = Table6.flagStudRes + Table6.flagLeverage + ...
-    Table6.flagCooksD + Table6.flagDFFITS + Table6.flagDFBETAS;
+Table5.nFlags = Table5.flagStudRes + Table5.flagLeverage + ...
+    Table5.flagCooksD + Table5.flagDFFITS + Table5.flagDFBETAS;
 
 % rank counties by cooks distance
-Table6 = sortrows(Table6, 'CooksD', 'descend');
+Table5 = sortrows(Table5, 'CooksD', 'descend');
 
 % format county labels
-Table6.Label = replace(Table6.County, ...
+Table5.Label = replace(Table5.County, ...
     ["St._Loui", "Los_Ange", "Wyandott"], ...
     ["St. Louis", "Los Angeles", "Wyandotte"]) ...
-    + ", " + Table6.State;
+    + ", " + Table5.State;
 
 % display ten counties with highest Cook's distance
-disp(Table6(1:10,:))
+disp(Table5(1:10,:))
 
 % number of counties exceeding each diagnostic threshold
-flagCounts = sum(Table6{:, ...
+flagCounts = sum(Table5{:, ...
     {'flagStudRes', 'flagLeverage', 'flagCooksD', ...
     'flagDFFITS', 'flagDFBETAS'}}, 1);
 
@@ -495,7 +495,7 @@ DiagnosticSummary = table( ...
 disp(DiagnosticSummary)
 
 % select ten counties with highest Cook's distance
-top10 = Table6(1:10,:);
+top10 = Table5(1:10,:);
 
 % format diagnostic statistics for reporting
 Report6 = table(top10.Label, ...
@@ -510,7 +510,7 @@ Report6 = table(top10.Label, ...
     'Leverage', 'Cook''s distance', 'DFFITS', 'Max abs DFBETAS', 'Cutoffs exceeded'});
 disp(Report6)
 
-%writetable(Report6, fullfile(here, 'Table6.xlsx'));
+%writetable(Report6, fullfile(here, 'Table5.xlsx'));
 
 %% Figure 4: Influential Observations
 
@@ -521,15 +521,15 @@ ax = axes(f);
 hold(ax, 'on');
 
 % scale marker area according to cooks distance
-sz = 10 + 400*Table6.CooksD/max(Table6.CooksD);
+sz = 10 + 400*Table5.CooksD/max(Table5.CooksD);
 
 % plot all counties
-scatter(ax, Table6.Leverage, Table6.StudRes, ...
+scatter(ax, Table5.Leverage, Table5.StudRes, ...
     sz, grey, 'filled', 'MarkerFaceAlpha', 0.5);
 
 % highlight three counties with highest cook
 top = 1:3;
-scatter(ax, Table6.Leverage(top), Table6.StudRes(top), ...
+scatter(ax, Table5.Leverage(top), Table5.StudRes(top), ...
     sz(top), blue, 'filled');
 
 % diagnostic thresholds
@@ -537,8 +537,8 @@ yline(ax, [-studres_cut studres_cut], '--', 'Color', grey);
 xline(ax, lev_cut, '--', 'Color', grey);
 
 % label most influential counties
-text(ax, Table6.Leverage(top) + 0.006, ...
-    Table6.StudRes(top), Table6.Label(top), ...
+text(ax, Table5.Leverage(top) + 0.006, ...
+    Table5.StudRes(top), Table5.Label(top), ...
     'FontName', 'Arial', 'FontSize', 9);
 
 % format axes
@@ -568,7 +568,7 @@ reduced_k = fitlm(D(~kings, :), reduced_form);
 numExtra = size(extraTerms, 1);
 
 % preallocate summary table
-Table5 = table('Size', [numExtra 6], ...
+Table6 = table('Size', [numExtra 6], ...
     'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
     'VariableNames', {'Added_term', 'df', 'F', 'p', ...
     'F_without_Kings', 'p_without_Kings'});
@@ -596,13 +596,13 @@ for k = 1:numExtra
     assert(df == df_k, 'Difference in model rank');
 
     % store results
-    Table5(k, :) = { ...
+    Table6(k, :) = { ...
         string(extraTerms{k, 1}), ...
         df, F, p_extra, Fk, pk_extra};
 end
-disp(Table5)
+disp(Table6)
 
-%writetable(Table5, fullfile(here, "Table5.xlsx"))
+%writetable(Table6, fullfile(here, "Table6.xlsx"))
 
 %% 7. Multicollinearity
 
