@@ -473,7 +473,7 @@ Table6 = sortrows(Table6, 'CooksD', 'descend');
 Table6.Label = replace(Table6.County, ...
     ["St._Loui", "Los_Ange", "Wyandott"], ...
     ["St. Louis", "Los Angeles", "Wyandotte"]) ...
-    + "," + Table6.State;
+    + ", " + Table6.State;
 
 % display ten counties with highest Cook's distance
 disp(Table6(1:10,:))
@@ -532,6 +532,11 @@ scatter(ax, Table6.Leverage(top), Table6.StudRes(top), ...
 yline(ax, [-studres_cut studres_cut], '--', 'Color', grey);
 xline(ax, lev_cut, '--', 'Color', grey);
 
+% label most influential counties
+text(ax, Table6.Leverage(top) + 0.006, ...
+    Table6.StudRes(top), Table6.Label(top), ...
+    'FontName', 'Arial', 'FontSize', 9);
+
 % format axes
 xlabel(ax, 'Leverage');
 ylabel(ax, 'Studentized residual');
@@ -547,25 +552,97 @@ hold(ax, 'off')
 
 %% 6. Linearity & Additivity
 
-% Added terms, each tested against the reduced model with all counties and without Kings County
-extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
-    'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
-    'poverty squared', [reduced_form ' + poverty^2']; ...
-    'aged 18-34 squared', [reduced_form ' + pop18^2']};
+% Additional interaction and quadratic terms
+extraTerms = {
+    'poverty x region',         [reduced_form ' + poverty:regionC']; ...
+    'poverty x log density',    [reduced_form ' + poverty:logdensity']; ...
+    'poverty squared',          [reduced_form ' + poverty^2']; ...
+    'aged 18-34 squared',       [reduced_form ' + pop18^2']};
+
+% fit reduced model excluding Kings county
 reduced_k = fitlm(D(~kings, :), reduced_form);
-Table5 = table('Size', [size(extra, 1) 6], 'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
-    'VariableNames', {'Added_term', 'df', 'F', 'p', 'F_without_Kings', 'p_without_Kings'});
-for k = 1:size(extra, 1)
-    m = fitlm(D, extra{k, 2});
-    mk = fitlm(D(~kings, :), extra{k, 2});
+numExtra = size(extraTerms, 1);
+
+% preallocate summary table
+Table5 = table('Size', [numExtra 6], ...
+    'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
+    'VariableNames', {'Added_term', 'df', 'F', 'p', ...
+    'F_without_Kings', 'p_without_Kings'});
+
+% fit expanded models and conduct partial F tests
+for k = 1:numExtra
+
+    % fit expanded models
+    m = fitlm(D, extraTerms{k, 2});
+    mk = fitlm(D(~kings, :), extraTerms{k, 2});
+
+    % degrees of freedom for added terms
     df = reduced.DFE-m.DFE;
-    F = ((reduced.SSE-m.SSE)/df)/(m.SSE/m.DFE);
-    Fk = ((reduced_k.SSE-mk.SSE)/df)/(mk.SSE/mk.DFE);
-    Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
+    df_k = reduced_k.DFE - mk.DFE;
+
+    % partial F test with all counties
+    F = ((reduced.SSE - m.SSE)/df)/(m.SSE/m.DFE);
+    p_extra = fcdf(F, df, m.DFE, 'upper');
+
+    % partial f test without kings county
+    Fk = ((reduced_k.SSE - mk.SSE)/df_k)/(mk.SSE/mk.DFE);
+    pk_extra = fcdf(Fk, df_k, mk.DFE, 'upper');
+    
+    % confirm equal numerator df
+    assert(df == df_k, 'Difference in model rank');
+
+    % store results
+    Table5(k, :) = { ...
+        string(extraTerms{k, 1}), ...
+        df, F, p_extra, Fk, pk_extra};
 end
-Table5
+disp(Table5)
+
+%writetable(Table5, fullfile(here, "Table5.xlsx"))
 
 %% 7. Multicollinearity
+
+% create indicator variables for geographic region
+R = dummyvar(D.regionC);       % one 0/1 column per region
+
+
+% exclude Northeast (refernce) 
+region = array2table(R(:, 2:4), ...
+    'VariableNames', {'NorthCentral', 'South', 'West'});
+
+% predictors in full regression model
+Xfull = [D(:, {'logpop', 'logdensity', 'pop18', ...
+    'pop65', 'docs1000', 'beds1000', 'hsgrad', 'bagrad', ...
+    'poverty', 'unemp', 'pcincome'}), region];
+
+% predictors in reduced regression model
+Xred  = [D(:, {'logpop', 'logdensity', 'pop18', ...
+    'beds1000', 'poverty'}), region];
+
+% calculate predictor correlation matrices
+corrFull = corrcoef(Xfull{:,:});
+corrRed  = corrcoef(Xred{:,:});
+
+% calculate variance inflation factors
+vifFull = diag(corrFull \ eye(width(Xfull)));
+vifRed  = diag(corrRed \ eye(width(Xred)));
+
+%% Table 8: Variance inflation factors
+
+% create summary table for full and reduced models
+Table8 = table(Xfull.Properties.VariableNames', ...
+    vifFull, NaN(size(vifFull)), ...
+    'VariableNames', {'Predictor', 'VIF_full', 'VIF_reduced'});
+
+% ID predictors retained in reduced model
+[~, rows] = ismember(Xred.Properties.VariableNames, Table8.Predictor);
+
+% populate vif values for retained predictors
+Table8.VIF_reduced(rows) = vifRed;
+disp(Table8)
+
+%writetable(Table8, fullfile(here, 'Table8.xlsx'));
+
 
 %% 8. Sensitivity Analysis
 
