@@ -1060,105 +1060,107 @@ linkaxes(axQQ, 'x');
 %% Section 10. Robust statistics inference (HC3)
 
 % %% 10. Robust Statistical Inference (HC3)
-% 
-% % construct reduced model design matrix
-% X = [ones(height(D),1), Xred{:,:}];
-% 
-% % verify coefficient ordering
-% designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
-% designTerms = replace(designTerms, ...
-%     ["NorthCentral", "South", "West"], ...
-%     ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
-% 
-% assert(isequal(designTerms(:), ...
-%     string(reduced.CoefficientNames(:))), ...
-%     'Design matrix and coefficient ordering do not match')
-% 
-% % extract residuals and leverage from reduced model
-% e = reduced.Residuals.Raw;
-% h = reduced.Diagnostics.Leverage;
-% 
-% % HC3 residual variance adjustment
-% omega = (e./(1-h)).^2;
-% 
-% % calculate HC3 covariance matrix
-% XtX_inv = (X'*X)\eye(size(X,2));
-% covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
-% 
-% % calculate robust standard errors
-% seHC3 = sqrt(diag(covHC3));
-% 
-% % extract coefficient estimates
-% b = reduced.Coefficients.Estimate;
-% 
-% % robust t-statistics
-% tHC3 = b./seHC3;
-% 
-% % robust p-values (two-sided)
-% df = reduced.DFE;
-% pHC3 = 2*tcdf(-abs(tHC3), df);
-% 
-% % robust 95% confidence intervals
-% tcrit = tinv(0.975, df);
-% 
-% CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
-% 
-% %% Table 9: Conventional vs. Robust Inference
-% 
-% Table9 = table( ...
-%     reduced.CoefficientNames', ...
-%     b, ...
-%     reduced.Coefficients.SE, ...
-%     seHC3, ...
-%     reduced.Coefficients.pValue, ...
-%     pHC3, ...
-%     coefCI(reduced), ...
-%     CI_HC3, ...
-%     'VariableNames', {'Term', 'b', ...
-%     'SE_OLS', 'SE_HC3', ...
-%     'p_OLS', 'p_HC3', ...
-%     'CI_OLS', 'CI_HC3'});
-% 
-% % percentage change in standard errors
-% Table9.SE_pctChange = ...
-%     100*(Table9.SE_HC3./Table9.SE_OLS - 1);
-% 
-% % identify changes in statistical significance
-% Table9.sig_OLS = Table9.p_OLS < 0.05;
-% Table9.sig_HC3 = Table9.p_HC3 < 0.05;
-% 
-% Table9.sigChanged = Table9.sig_OLS ~= Table9.sig_HC3;
-% 
-% disp(Table9)
-% 
-% % display coefficients with changed significance
-% disp(Table9(Table9.sigChanged,:))
-% 
-% %writetable(Table9, fullfile(here, 'Table9.xlsx'));
-% 
-% % verify design matrix reproduces fitted values
-% assert(max(abs(X*b - reduced.Fitted)) < 1e-6, ...
-%     'Design matrix does not reproduce fitted values');
-% 
-% 
-% %% Revised Table 4: Reduced Model with HC3 Inference
-% 
-% Table4_HC3 = table( ...
-%     reduced.CoefficientNames', ...
-%     b, seHC3, tHC3, pHC3, ...
-%     CI_HC3(:,1), CI_HC3(:,2), ...
-%     'VariableNames', {'Term', 'b', 'SE_HC3', ...
-%     't_HC3', 'p_HC3', 'CI_low', 'CI_high'});
-% 
-% disp(Table4_HC3)
-% 
-% %writetable(Table4_HC3, fullfile(here, 'Table4_HC3.xlsx'));
-% 
-% %% INTERNAL FUNCTIONS
-% 
-% % function covHC3 = calculateHC3(mdl, X)
-% % 
-% % function [F, p] = robustFtest(mdl, covHC3, R)
+
+% construct reduced model design matrix
+X = [ones(height(D),1), Xred{:,:}];
+
+% verify coefficient ordering
+designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
+designTerms = replace(designTerms, ...
+    ["NorthCentral", "South", "West"], ...
+    ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
+
+assert(isequal(designTerms(:), ...
+    string(reduced.CoefficientNames(:))), ...
+    'Design matrix and coefficient ordering do not match')
+
+% extract residuals and leverage from reduced model
+e = reduced.Residuals.Raw;
+h = reduced.Diagnostics.Leverage;
+
+% HC3 residual variance adjustment
+omega = (e./(1-h)).^2;
+
+% calculate HC3 covariance matrix
+XtX_inv = (X'*X)\eye(size(X,2));
+covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
+
+% calculate robust standard errors
+seHC3 = sqrt(diag(covHC3));
+
+% extract coefficient estimates
+b = reduced.Coefficients.Estimate;
+
+% robust t-statistics
+tHC3 = b./seHC3;
+
+% robust p-values (two-sided)
+df = reduced.DFE;
+pHC3 = 2*tcdf(-abs(tHC3), df);
+
+% robust 95% confidence intervals
+tcrit = tinv(0.975, df);
+
+CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
+
+%% Table 9: Conventional vs. Robust Inference
+
+Table9 = table( ...
+    reduced.CoefficientNames', ...
+    b, ...
+    reduced.Coefficients.SE, ...
+    seHC3, ...
+    reduced.Coefficients.pValue, ...
+    pHC3, ...
+    coefCI(reduced), ...
+    CI_HC3, ...
+    'VariableNames', {'Term', 'b', ...
+    'SE_OLS', 'SE_HC3', ...
+    'p_OLS', 'p_HC3', ...
+    'CI_OLS', 'CI_HC3'});
+
+% percentage change in standard errors
+Table9.SE_pctChange = ...
+    100*(Table9.SE_HC3./Table9.SE_OLS - 1);
+
+% identify changes in statistical significance
+Table9.sig_OLS = Table9.p_OLS < 0.05;
+Table9.sig_HC3 = Table9.p_HC3 < 0.05;
+
+Table9.sigChanged = Table9.sig_OLS ~= Table9.sig_HC3;
+
+disp(Table9)
+
+% display coefficients with changed significance
+disp(Table9(Table9.sigChanged,:))
+
+%writetable(Table9, fullfile(here, 'Table9.xlsx'));
+
+% verify design matrix reproduces fitted values
+assert(max(abs(X*b - reduced.Fitted)) < 1e-6, ...
+    'Design matrix does not reproduce fitted values');
+
+
+%% Revised Table 4: Reduced Model with HC3 Inference
+
+Table4_HC3 = table( ...
+    reduced.CoefficientNames', ...
+    b, seHC3, tHC3, pHC3, ...
+    CI_HC3(:,1), CI_HC3(:,2), ...
+    'VariableNames', {'Term', 'b', 'SE_HC3', ...
+    't_HC3', 'p_HC3', 'CI_low', 'CI_high'});
+
+disp(Table4_HC3)
+
+%writetable(Table4_HC3, fullfile(here, 'Table4_HC3.xlsx'));
+
+%% LOCAL FUNCTIONS
+
+function covHC3 = calculateHC3(mdl, X)
+end
+
+function [F, p] = robustFtest(mdl, covHC3, R)
+end
 
 %% data validation checks
 
@@ -1172,5 +1174,3 @@ assert(isequal( ...
     string(step_model.CoefficientNames), ...
     string(reduced.CoefficientNames)), ...
     'Selected and reduced models differ');
-
-
