@@ -710,7 +710,7 @@ Report7 = table(string(reduced.CoefficientNames'), ...
     'Without Kings', 'Without top 3'});
 disp(Report7)
 
-writetable(Report7, fullfile(here, 'Table7_formatted.xlsx'));
+%writetable(Report7, fullfile(here, 'Table7_formatted.xlsx'));
 
 % examine influence on individual regression coefficients
 DFBETAS_top3 = array2table(dfbetas(top3,:), ...
@@ -731,8 +731,427 @@ sensitivityFit = table( ...
     'VariableNames', {'Model', 'n', 'R2', 'adj_R2', 's_YX'});
 disp(sensitivityFit)
 
-% plot
+%% 9. Residual Diagnostics
 
+
+% extract fitted values and raw residuals
+fitted = reduced.Fitted;
+rawRes = reduced.Residuals.Raw;
+
+%% Figure 5: Residual Diagnostics
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1000 450]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 1, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% Panel A: residuals v fitted values
+ax = nexttile(tl);             
+hold(ax, 'on');
+
+% plot residuals for all counties
+scatter(ax, fitted, rawRes, 12, grey, ...
+    'filled', 'MarkerFaceAlpha', 0.6);
+
+% horizontal reference line
+yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+% highlight kings county
+scatter(ax, fitted(kings), rawRes(kings), 20, blue, 'filled')
+
+% label kings
+text(ax, fitted(kings) + 3, rawRes(kings), ...
+    'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+
+% format axes
+xlabel(ax, 'Fitted number of crimes per 1,000 population');
+ylabel(ax, 'Residual');
+set(ax, axStyle{:});
+hold(ax, 'off')
+
+% Panel B:  normal QQ plot
+ax = nexttile(tl);  
+
+% plot studentized residuals against normal quantiles
+h = qqplot(ax, studRes);
+
+% formta data poitns
+set(h(1), 'Marker', '.', 'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+% format reference lines
+set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+% format axes
+title(ax, '');
+xlabel(ax, 'Standard normal quantile');
+ylabel(ax, 'Studentized residual');
+set(ax, axStyle{:});
+
+%exportgraphics(f, fullfile(here, 'Figure5.png'), 'Resolution', 300);
+
+%% Supplementary: Residual Diagnostics Without Kings County
 
 %% 9. Residual Diagnostics
 
+% select models for comparison
+diagnosticModels = {reduced, reduced_noKings};
+
+modelTitles = {
+    sprintf('All counties (n = %d)', reduced.NumObservations), ...
+    sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1100 850]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 2, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% preallocate axes handles
+axResidual = gobjects(2,1);
+axQQ = gobjects(2,1);
+
+for k = 1:2
+
+    % extract model and residuals
+    mdl = diagnosticModels{k};
+    fitted = mdl.Fitted;
+    rawRes = mdl.Residuals.Raw;
+    studentRes = mdl.Residuals.Studentized;
+
+    %% Residuals versus fitted values (top row)
+
+    ax = nexttile(tl, k);
+    axResidual(k) = ax;
+    hold(ax, 'on');
+
+    % plot residuals
+    scatter(ax, fitted, rawRes, 12, grey, ...
+        'filled', 'MarkerFaceAlpha', 0.6);
+
+    % horizontal reference line
+    yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        scatter(ax, fitted(kings), rawRes(kings), ...
+            30, blue, 'filled');
+
+        text(ax, fitted(kings) + 3, rawRes(kings), ...
+            'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+    end
+
+    % format axes
+    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    xlabel(ax, 'Fitted number of crimes per 1,000 population');
+    ylabel(ax, 'Residual');
+
+    set(ax, axStyle{:});
+    hold(ax, 'off');
+
+    %% Normal Q-Q plots (bottom row)
+
+    ax = nexttile(tl, k+2);
+    axQQ(k) = ax;
+
+    % plot studentized residuals against normal quantiles
+    h = qqplot(ax, studentRes);
+
+    % format data points
+    set(h(1), 'Marker', '.', ...
+        'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+    % format reference lines
+    set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        hold(ax, 'on');
+
+        [~, resOrder] = sort(studentRes);
+        kingsRank = find(resOrder == find(kings));
+
+        scatter(ax, h(1).XData(kingsRank), ...
+            h(1).YData(kingsRank), ...
+            30, blue, 'filled');
+
+        hold(ax, 'off');
+    end
+
+    % format axes
+    title(ax, '');
+    xlabel(ax, 'Standard normal quantile');
+    ylabel(ax, 'Studentized residual');
+
+    set(ax, axStyle{:});
+
+end
+
+%% Standardize axes
+
+% match x-axis limits within each row
+linkaxes(axResidual, 'x');
+linkaxes(axQQ, 'x');
+
+% match y-axis limits (maybe)
+% linkaxes(axResidual, 'xy');
+% linkaxes(axQQ, 'xy');
+
+% export figure
+%exportgraphics(f, fullfile(here, 'Figure5.png'), ...
+%    'Resolution', 300);
+
+%% 9. Residual Diagnostics
+
+% confirm Kings County index
+assert(nnz(kings) == 1, 'Kings County not uniquely identified');
+
+% select models for comparison
+diagnosticModels = {reduced, reduced_noKings};
+numDiagnosticModels = numel(diagnosticModels);
+
+% column titles
+modelTitles = {
+    sprintf('All counties (n = %d)', reduced.NumObservations), ...
+    sprintf('Excluding Kings County (n = %d)', reduced_noKings.NumObservations)};
+
+%% Figure 5: Residual Diagnostics
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 1100 850]);
+if exist('theme', 'file'), theme(f, 'light'); end
+
+tl = tiledlayout(f, 2, 2, ...
+    'TileSpacing', 'compact', 'Padding', 'compact');
+
+% preallocate axes handles
+axResidual = gobjects(numDiagnosticModels, 1);
+axQQ = gobjects(numDiagnosticModels, 1);
+
+% panel labels
+panelLabels = {'A', 'B', 'C', 'D'};
+
+for k = 1:numDiagnosticModels
+
+    % extract model and residuals
+    mdl = diagnosticModels{k};
+    fitted = mdl.Fitted;
+    rawRes = mdl.Residuals.Raw;
+    studentRes = mdl.Residuals.Studentized;
+
+    % Residuals versus fitted values (top row)
+
+    ax = nexttile(tl, k);
+    axResidual(k) = ax;
+    hold(ax, 'on');
+
+    % plot residuals
+    scatter(ax, fitted, rawRes, 12, grey, ...
+        'filled', 'MarkerFaceAlpha', 0.6);
+
+    % horizontal reference line
+    yline(ax, 0, '-', 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        scatter(ax, fitted(kings), rawRes(kings), ...
+            30, blue, 'filled');
+
+        text(ax, fitted(kings) + 3, rawRes(kings), ...
+            'Kings, NY', 'FontName', 'Arial', 'FontSize', 9);
+    end
+
+    % format axes
+    title(ax, modelTitles{k}, 'FontWeight', 'normal');
+    xlabel(ax, 'Fitted crimes per 1,000 population');
+    ylabel(ax, 'Residual');
+    set(ax, axStyle{:});
+
+    % panel label
+    text(ax, 0.02, 0.97, panelLabels{k}, ...
+        'Units', 'normalized', ...
+        'FontWeight', 'bold', ...
+        'VerticalAlignment', 'top');
+
+    hold(ax, 'off');
+
+    % Normal Q-Q plots (bottom row)
+
+    ax = nexttile(tl, k+2);
+    axQQ(k) = ax;
+
+    % plot studentized residuals against normal quantiles
+    h = qqplot(ax, studentRes);
+
+    % format data points
+    set(h(1), 'Marker', '.', ...
+        'MarkerSize', 10, 'MarkerEdgeColor', grey);
+
+    % format reference lines
+    set(h(2:3), 'Color', blue, 'LineWidth', 1.5);
+
+    % highlight Kings County in model with all counties
+    if k == 1
+        hold(ax, 'on');
+
+        [~, resOrder] = sort(studentRes);
+        kingsRank = find(resOrder == find(kings));
+
+        scatter(ax, h(1).XData(kingsRank), ...
+            h(1).YData(kingsRank), ...
+            30, blue, 'filled');
+
+        hold(ax, 'off');
+    end
+
+    % format axes
+    title(ax, '');
+    xlabel(ax, 'Standard normal quantile');
+    ylabel(ax, 'Studentized residual');
+    set(ax, axStyle{:});
+
+    % panel label
+    text(ax, 0.02, 0.97, panelLabels{k+2}, ...
+        'Units', 'normalized', ...
+        'FontWeight', 'bold', ...
+        'VerticalAlignment', 'top');
+
+end
+
+% standardize horizontal axes within each row
+linkaxes(axResidual, 'x');
+linkaxes(axQQ, 'x');
+
+% standardize vertical axes (maybe)
+% linkaxes(axResidual, 'xy');
+% linkaxes(axQQ, 'xy');
+
+% export figure
+%exportgraphics(f, fullfile(here, 'Figure5.png'), ...
+%    'Resolution', 300);
+
+
+% Figure 5. Residual diagnostics for the reduced multiple linear regression
+% model using all counties (A, C) and excluding Kings County, NY (B, D).
+% Raw residuals are plotted against fitted crime rates (A, B), and normal Q
+% –Q plots display studentized residuals (C, D). Kings County is
+% highlighted in blue. Vertical axis scales differ between models.
+
+% Residual plots suggested heteroscedasticity, while normal Q–Q plots
+% revealed substantial departures from normality in the upper tail (Figure
+% 5). Kings County exhibited an exceptionally large positive studentized
+% residual (12.5). Although excluding Kings County reduced the severity of
+% departures from normality, heteroscedasticity and upper-tail departures
+% persisted.
+
+%% Section 10. Robust statistics inference (HC3)
+
+% %% 10. Robust Statistical Inference (HC3)
+% 
+% % construct reduced model design matrix
+% X = [ones(height(D),1), Xred{:,:}];
+% 
+% % verify coefficient ordering
+% designTerms = ["(Intercept)", string(Xred.Properties.VariableNames)];
+% designTerms = replace(designTerms, ...
+%     ["NorthCentral", "South", "West"], ...
+%     ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
+% 
+% assert(isequal(designTerms(:), ...
+%     string(reduced.CoefficientNames(:))), ...
+%     'Design matrix and coefficient ordering do not match')
+% 
+% % extract residuals and leverage from reduced model
+% e = reduced.Residuals.Raw;
+% h = reduced.Diagnostics.Leverage;
+% 
+% % HC3 residual variance adjustment
+% omega = (e./(1-h)).^2;
+% 
+% % calculate HC3 covariance matrix
+% XtX_inv = (X'*X)\eye(size(X,2));
+% covHC3 = XtX_inv * (X'*(X.*omega)) * XtX_inv;
+% 
+% % calculate robust standard errors
+% seHC3 = sqrt(diag(covHC3));
+% 
+% % extract coefficient estimates
+% b = reduced.Coefficients.Estimate;
+% 
+% % robust t-statistics
+% tHC3 = b./seHC3;
+% 
+% % robust p-values (two-sided)
+% df = reduced.DFE;
+% pHC3 = 2*tcdf(-abs(tHC3), df);
+% 
+% % robust 95% confidence intervals
+% tcrit = tinv(0.975, df);
+% 
+% CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
+% 
+% %% Table 9: Conventional vs. Robust Inference
+% 
+% Table9 = table( ...
+%     reduced.CoefficientNames', ...
+%     b, ...
+%     reduced.Coefficients.SE, ...
+%     seHC3, ...
+%     reduced.Coefficients.pValue, ...
+%     pHC3, ...
+%     coefCI(reduced), ...
+%     CI_HC3, ...
+%     'VariableNames', {'Term', 'b', ...
+%     'SE_OLS', 'SE_HC3', ...
+%     'p_OLS', 'p_HC3', ...
+%     'CI_OLS', 'CI_HC3'});
+% 
+% % percentage change in standard errors
+% Table9.SE_pctChange = ...
+%     100*(Table9.SE_HC3./Table9.SE_OLS - 1);
+% 
+% % identify changes in statistical significance
+% Table9.sig_OLS = Table9.p_OLS < 0.05;
+% Table9.sig_HC3 = Table9.p_HC3 < 0.05;
+% 
+% Table9.sigChanged = Table9.sig_OLS ~= Table9.sig_HC3;
+% 
+% disp(Table9)
+% 
+% % display coefficients with changed significance
+% disp(Table9(Table9.sigChanged,:))
+% 
+% %writetable(Table9, fullfile(here, 'Table9.xlsx'));
+% 
+% % verify design matrix reproduces fitted values
+% assert(max(abs(X*b - reduced.Fitted)) < 1e-6, ...
+%     'Design matrix does not reproduce fitted values');
+% 
+% 
+% %% Revised Table 4: Reduced Model with HC3 Inference
+% 
+% Table4_HC3 = table( ...
+%     reduced.CoefficientNames', ...
+%     b, seHC3, tHC3, pHC3, ...
+%     CI_HC3(:,1), CI_HC3(:,2), ...
+%     'VariableNames', {'Term', 'b', 'SE_HC3', ...
+%     't_HC3', 'p_HC3', 'CI_low', 'CI_high'});
+% 
+% disp(Table4_HC3)
+% 
+% %writetable(Table4_HC3, fullfile(here, 'Table4_HC3.xlsx'));
+% 
+% %% INTERNAL FUNCTIONS
+% 
+% % function covHC3 = calculateHC3(mdl, X)
+% % 
+% % function [F, p] = robustFtest(mdl, covHC3, R)
