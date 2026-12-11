@@ -25,7 +25,7 @@ T.density = T.pop./T.area;           % people per square mile
 T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
 T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
 
-%% Table 1: Summary of Quantitative Statistics
+%% 1. Marginal Distributions
 
 % vars selects variables of interest/ attaches them to full variable name
 vars = {'crm1000', 'Number of crimes per 1,000 population'; 'area', 'Land area (square miles)'; ...
@@ -113,6 +113,9 @@ for k = 1:numQuant+1
     if mod(k, 5) == 1, ylabel(ax, 'Counties'); end 
     set(ax, axStyle{:}); % apply axis style to all
 end
+
+%% 2. Pairwise Relationships
+
 
 %% Table 2: Correlations with Crime Rate
 
@@ -241,6 +244,9 @@ for k = 1:numPred+1
     hold(ax, 'off')
 end
 
+%% 3. Candidate Regression Models
+
+
 %% Table 3: Candidate Regression Models
 
 % Log-transform selected quantitative predictors
@@ -338,7 +344,7 @@ text(ax, Table3.adj_R2 + 0.01, ...
 % apply consistent axis formatting
 set(ax, axStyle{:});
 
-
+%% 4. Reduced Regression Model
 
 
 % %% Reduced model: stepwise selection from all predictors, then the partial F-test for the dropped ones
@@ -373,3 +379,14 @@ set(ax, axStyle{:});
 %     Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
 % end
 % Table5
+
+%% 5. Influential Observations
+
+%% 6. Linearity & Addivitity
+
+%% 7. Multicollinearity
+
+%% 8. Sensitivity Analysis
+
+%% 9. Residual Diagnostics
+
