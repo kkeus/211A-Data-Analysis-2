@@ -712,5 +712,27 @@ disp(Report7)
 
 writetable(Report7, fullfile(here, 'Table7_formatted.xlsx'));
 
+% examine influence on individual regression coefficients
+DFBETAS_top3 = array2table(dfbetas(top3,:), ...
+    'VariableNames', reduced.CoefficientNames, ...
+    'RowNames', cellstr(T.cty(top3) + ", " + T.state(top3)));
+
+disp(DFBETAS_top3)
+
+% compare overall model fit
+sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
+
+sensitivityFit = table( ...
+    ["All counties"; "Without Kings"; "Without top 3"], ...
+    cellfun(@(m) m.NumObservations, sensitivityModels), ...
+    cellfun(@(m) m.Rsquared.Ordinary, sensitivityModels), ...
+    cellfun(@(m) m.Rsquared.Adjusted, sensitivityModels), ...
+    cellfun(@(m) m.RMSE, sensitivityModels), ...
+    'VariableNames', {'Model', 'n', 'R2', 'adj_R2', 's_YX'});
+disp(sensitivityFit)
+
+% plot
+
+
 %% 9. Residual Diagnostics
 

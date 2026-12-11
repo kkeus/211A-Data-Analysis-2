@@ -638,11 +638,94 @@ Table8 = table(Xfull.Properties.VariableNames', ...
 [~, rows] = ismember(Xred.Properties.VariableNames, Table8.Predictor);
 
 % populate vif values for retained predictors
-Table8.VIF_reduced(rows) = vifRed
-writetable(Table8, fullfile(here, 'Table8.xlsx'));
+Table8.VIF_reduced(rows) = vifRed;
+disp(Table8)
 
+%writetable(Table8, fullfile(here, 'Table8.xlsx'));
+
+% summarize multicollinearity across models
+VIFsummary = table( ...
+    ["Full"; "Reduced"], ...
+    [max(vifFull); max(vifRed)], ...
+    [mean(vifFull); mean(vifRed)], ...
+    [sum(vifFull > 5); sum(vifRed > 5)], ...
+    [sum(vifFull > 10); sum(vifRed > 10)], ...
+    'VariableNames', {'Model', 'MaxVIF', 'MeanVIF', ...
+    'nAbove5', 'nAbove10'});
+disp(VIFsummary)
 
 %% 8. Sensitivity Analysis
+
+% identify largest cook d counties (3)
+[~, cookOrder] = sort(cooksD, 'descend');
+
+% logical index in original data order
+top3 = false(height(D), 1);
+top3(cookOrder(1:3)) = true;
+
+% display selected counties
+disp(T(top3, {'cty', 'state'}))
+
+
+% top3 = reduced.Diagnostics.CooksDistance > 0.05;
+% T(top3, {'cty', 'state'})      % Kings, St. Louis, Hidalgo
+% check same value:
+isequal(top3, cooksD > 0.05)
+
+% reduced model excluding kings from section 6
+reduced_noKings = reduced_k;
+
+% reduced model excluding top 3 counties
+reduced_noTop3 = fitlm(D(~top3,:), reduced_form);
+
+%% Table 7: Sensitivity Analysis
+
+% calculate 95% CI
+CI_all = coefCI(reduced);
+CI_noKings = coefCI(reduced_noKings);
+CI_noTop3 = coefCI(reduced_noTop3);
+
+% compare coefficient estimates and confidence intervals
+Table7 = table(reduced.CoefficientNames', ...
+    reduced.Coefficients.Estimate, CI_all, ...
+    reduced_noKings.Coefficients.Estimate, CI_noKings, ...
+    reduced_noTop3.Coefficients.Estimate, CI_noTop3, ...
+    'VariableNames', {'Term', ...
+    'b_all', 'CI_all', ...
+    'b_noKings', 'CI_noKings', ...
+    'b_noTop3', 'CI_noTop3'});
+disp(Table7)
+
+writetable(Table7, fullfile(here, 'Table7.xlsx'));
+
+% format coefficient estimates and 95% CIs for reporting
+Report7 = table(string(reduced.CoefficientNames'), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_all, CI_all(:,1), CI_all(:,2)), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_noKings, CI_noKings(:,1), CI_noKings(:,2)), ...
+    compose("%.2f [%.2f, %.2f]", ...
+    Table7.b_noTop3, CI_noTop3(:,1), CI_noTop3(:,2)), ...
+    'VariableNames', {'Term', 'All counties', ...
+    'Without Kings', 'Without top 3'});
+disp(Report7)
+
+writetable(Report7, fullfile(here, 'Table7_formatted.xlsx'));
+
+% examine influence on individual regression coefficients
+DFBETAS_top3 = array2table(dfbetas(top3,:), ...
+    'VariableNames', reduced.CoefficientNames, ...
+    'RowNames', cellstr(T.cty(top3) + ", " + T.state(top3)));
+
+disp(DFBETAS_top3)
+
+% compare overall model fit
+sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
+
+sensitivityFit = table( ...
+    ["All counties"; "Without Kings"; "Without top 3"], ...
+    cellfun(@(m) m.NumObservations, sensitivityModels)
+
 
 %% 9. Residual Diagnostics
 
