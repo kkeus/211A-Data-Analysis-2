@@ -18,12 +18,33 @@ axStyle = {'Box', 'off', 'TickDir', 'out', ...
 %% Data Import & Set Up
 
 % import csv of crime data
-T = readtable("cdi_data-2.csv", 'TextType', 'string'); 
+% T = readtable("cdi_data-2.csv", 'TextType', 'string'); 
 
-T.crm1000 = T.crimes./T.pop*1000;    % number of crimes per 1,000 population (CRM_1000)
+here = fileparts(mfilename('fullpath'));
+if isempty(here), here = pwd; end
+T = readtable(fullfile(here, 'cdi_data-2.csv'), 'TextType', 'string');
+
+% derived variables
+T.crm1000 = T.crimes./T.pop*1000;    % crimes per 1,000 population (CRM_1000)
 T.density = T.pop./T.area;           % people per square mile
 T.docs1000 = T.docs./T.pop*1000;     % active physicians per 1,000 population
 T.beds1000 = T.beds./T.pop*1000;     % hospital beds per 1,000 population
+
+% log-transformed predictors
+T.logpop = log10(T.pop);            % log population
+T.logdensity = log10(T.density);    % log density
+
+% categorical region variable (Northeast = reference)
+T.regionC = categorical(T.region, 1:4, ...
+    {'Northeast', 'NorthCentral', 'South', 'West'});
+
+% identify Kings County, NY
+kings = T.cty == "Kings" & T.state == "NY";
+
+% data validation
+fprintf('Number of counties: %d\n', height(T));
+fprintf('Missing values: % d\n', sum(sum(ismissing(T))));
+fprintf('Kings County matches: %d\n', sum(kings));
 
 %% 1. Marginal Distributions
 
@@ -147,9 +168,6 @@ disp(Table2)
 
 % Selectivity Analysis: Kings County, NY
 
-% Identify indices of Kings, NY
-kings = T.cty == "Kings" & T.state == "NY"; 
-
 % Correlation between density and crime rate w/o kings county
 [r_density_without_Kings, p_density_without_Kings] = ...
     corr(T.density(~kings), Y(~kings));
@@ -246,22 +264,12 @@ end
 
 %% 3. Candidate Regression Models
 
-
-%% Table 3: Candidate Regression Models
-
-% Log-transform selected quantitative predictors
-T.logpop = log10(T.pop); % log for population
-T.logdensity = log10(T.density); % log for density
-
-% encode geographic region as categorical predictor
-% northeast is reference
-T.regionC = categorical(T.region, 1:4, ...
-    {'Northeast', 'NorthCentral', 'South', 'West'});
-
 % Select variables for candidate regression models
 modelVars = {'crm1000', 'logpop', 'logdensity', 'pop18', 'pop65', ...
     'docs1000', 'beds1000', 'hsgrad', 'bagrad', 'poverty', ...
     'unemp', 'pcincome', 'regionC'};
+
+%% Table 3: Candidate Regression Models
 
 % Create Data Table for Models
 D = T(:, modelVars);
