@@ -930,6 +930,9 @@ seHC3 = sqrt(diag(covHC3));
 % extract coefficient estimates
 b = reduced.Coefficients.Estimate;
 
+% robust tstats
+tHC3 = b./seHC3;
+
 % robust p values two sided
 df = reduced.DFE;
 pHC3 = 2*tcdf(-abs(tHC3), df);
@@ -962,13 +965,9 @@ Table9.SE_pctChange = ...
 % identify changes in statistical significance
 Table9.sig_OLS = Table9.p_OLS < 0.05;
 Table9.sig_HC3 = Table9.p_HC3 < 0.05;
-
 Table9.sigChanged = Table9.sig_OLS ~= Table9.sig_HC3;
-
 disp(Table9)
-
-% display coefficients with changed significance
-disp(Table9(Table9.sigChanged,:))
+disp(Table9(Table9.sigChanged,:)) % display coefficients with changed significance
 
 %writetable(Table9, fullfile(here, 'Table9.xlsx'));
 
@@ -986,9 +985,68 @@ Table4_HC3 = table( ...
     'VariableNames', {'Term', 'b', 'SE_HC3', ...
     't_HC3', 'p_HC3', 'CI_low', 'CI_high'});
 
+%store numeric results
+Table4_HC3 = table( ...
+    reduced.CoefficientNames', ...
+    b, seHC3, tHC3, pHC3, ...
+    CI_HC3(:,1), CI_HC3(:,2), ...
+    'VariableNames', {'Term', 'b', 'SE_HC3', 't_HC3', 'p_HC3', ...
+    'CI_low', 'CI_high'});
+
+% predictor names
+predictorNames = [
+    "Intercept"
+    "Log Population"
+    "Log Population Density"
+    "Population Aged 18-34 (%)"
+    "Hospital Beds per 1,000 Residents"
+    "Population Below Poverty Level (%)"
+    "Region: North Central"
+    "Region: South"
+    "Region: West"];
+
+% format coef est, test stats, p; combine CI limits
+bFormatted = compose('%.3f', b);
+seFormatted = compose('%.3f', seHC3);
+tFormatted = compose('%.2f', tHC3);
+
+pFormatted = compose('%.4f', pHC3);
+pFormatted(pHC3 < 0.001) = "<0.001";
+
+ciFormatted = compose('[%.3f, %.3f]', ...
+    CI_HC3(:,1), CI_HC3(:,2));
+
+% produce report table
+Table4 = table( ...
+    predictorNames, bFormatted, seFormatted, ...
+    tFormatted, pFormatted, ciFormatted, ...
+    )
+
+
+
 disp(Table4_HC3)
 
 %writetable(Table4_HC3, fullfile(here, 'Table4_HC3.xlsx'));
+
+% Following evidence of heteroscedasticity in the residual diagnostics,
+% heteroscedasticity-consistent standard errors (HC3) were calculated for
+% the reduced regression model. Robust standard errors, hypothesis tests,
+% and 95% confidence intervals were compared with conventional ordinary
+% least squares estimates to assess the sensitivity of statistical
+% inference to unequal residual variance.
+
+%HC3 adjustment substantially increased the estimated standard errors for
+%poverty (147.6%), log population density (99.5%), hospital beds per 1,000
+%residents (60.7%), and the Southern region (46.9%). The largest change in
+%statistical evidence occurred for log population density (p < 0.001 to p =
+%0.0313). Nevertheless, all retained coefficients remained statistically
+%significant at the 0.05 level (Table 4).
+
+%Although heteroscedasticity affected the estimated precision of several
+%regression coefficients, the statistical significance of the retained
+%predictors was preserved under HC3 robust inference. These findings
+%support the stability of the coefficient-level conclusions with respect to
+%unequal residual variance.
 
 %% LOCAL FUNCTIONS
 
