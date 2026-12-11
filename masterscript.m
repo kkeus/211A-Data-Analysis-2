@@ -423,7 +423,73 @@ ReducedFit = table(...
     'VariableNames', {'R2', 'adj_R2', 'F', 'df1', 'df2', 'p', 's_YX'});
 disp(ReducedFit)
 
-%% Added terms, each tested against the reduced model with all counties and without Kings County
+%% 5. Influential Observations
+
+% sample size and number of estimated coefficients
+n = reduced.NumObservations;
+numCoef = reduced.NumEstimatedCoefficients;     % includes intercept 
+numSlopes = numCoef - 1;                        % excludes intercept
+
+% diagnostic thresholds
+studres_cut = 3;
+lev_cut     = 2*(numCoef)/n;
+cooks_cut   = 4/n;
+dffits_cut  = 2*sqrt(numSlopes/n);
+dfbetas_cut = 2/sqrt(n);
+
+% extract diagnostic statistics
+studRes = reduced.Residuals.Studentized;
+leverage = reduced.Diagnostics.Leverage;
+cooksD = reduced.Diagnostics.CooksDistance;
+dffits = reduced.Diagnostics.Dffits;
+dfbetas = reduced.Diagnostics.Dfbetas;
+
+% maximum absolute DFBETAS across coefficients for each county
+maxDfbetas = max(abs(dfbetas), [], 2);
+
+%% Table 6: Influential Observations
+
+% diagnostic statistics for each county
+Table6 = table(T.cty, T.state, T.crm1000, ...
+    studRes, leverage, cooksD, dffits, maxDfbetas, ...
+    'VariableNames', {'County', 'State', 'Crimerate', 'StudRes', ...
+    'Leverage', 'CooksD', 'DFFITS', 'MaxDFBETAS'});
+
+% identify observations exceeding diagnostic thresholds
+Table6.flagStudRes = abs(Table6.StudRes) > studres_cut;
+Table6.flagLeverage = Table6.Leverage > lev_cut;
+Table6.flagCooksD = Table6.CooksD > cooks_cut;
+Table6.flagDFFITS = abs(Table6.DFFITS) > dffits_cut;
+Table6.flagDFBETAS = Table6.MaxDFBETAS > dfbetas_cut;
+
+% count the number of thresholds exceeded per county
+Table6 = sortrows(Table6, 'CooksD', 'descend');
+
+% format county labels
+Table6.Label = replace(Table6.County, ...
+    ["St._Loui", "Los_Ange", "Wyandott"]) ...
+    + "," + Table6.State;
+
+% display ten counties with highest Cook's distance
+disp(Table6(1:10,:))
+
+% number of counties exceeding each diagnostic threshold
+flagCounts = sum(Table6{:, ...
+    {'flagStudRes', 'flagLeverage', 'flagCooksD', ...
+    'flagDFFITS', 'flagDFBETAS'}}, 1);
+
+DiagnosticSummary = table( ...
+    ["Studentized residual"; "Leverage"; "Cook's distance"; ...
+    "DFFITS", "DFBETAS"], ...
+    flagCounts', 100*flagCounts'/n, ...
+    'VariableNames', {'Diagnostic', 'nFlagged', 'Percent'});
+disp(DiagnosticSummary)
+
+% select ten counties with h
+
+%% 6. Linearity & Additivity
+
+% Added terms, each tested against the reduced model with all counties and without Kings County
 extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
     'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
     'poverty squared', [reduced_form ' + poverty^2']; ...
@@ -440,10 +506,6 @@ for k = 1:size(extra, 1)
     Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
 end
 Table5
-
-%% 5. Influential Observations
-
-%% 6. Linearity & Addivitity
 
 %% 7. Multicollinearity
 
