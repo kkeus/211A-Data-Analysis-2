@@ -383,6 +383,11 @@ disp(reduced)
 % confirm step model = reduced form
 disp(step_model.Formula)
 disp(reduced.Formula)
+assert(isequal(sort(string(step_model.CoefficientNames(:))), ...
+    sort(string(reduced.CoefficientNames(:)))), ...
+    'Stepwise terms differ from the specified reduced model.')
+assert(max(abs(step_model.Fitted - reduced.Fitted)) < 1e-6, ...
+    'Stepwise and reduced fitted values differ.')
 
 % partial F-test for predictors excluded from reduced model
 df_dropped = reduced.DFE - full_model.DFE;
@@ -700,7 +705,7 @@ Table7 = table(reduced.CoefficientNames', ...
     'b_noTop3', 'CI_noTop3'});
 disp(Table7)
 
-writetable(Table7, fullfile(here, 'Table7.xlsx'));
+%writetable(Table7, fullfile(here, 'Table7.xlsx'));
 
 % format coefficient estimates and 95% CIs for reporting
 Report7 = table(string(reduced.CoefficientNames'), ...
