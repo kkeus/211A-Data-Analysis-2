@@ -1159,3 +1159,18 @@ linkaxes(axQQ, 'x');
 % % function covHC3 = calculateHC3(mdl, X)
 % % 
 % % function [F, p] = robustFtest(mdl, covHC3, R)
+
+%% data validation checks
+
+assert(height(T) == 440, ...
+    'Unexpected number of counties');
+
+assert(nnz(kings) == 1, ...
+    'Kings County not uniquely identified');
+
+assert(isequal( ...
+    string(step_model.CoefficientNames), ...
+    string(reduced.CoefficientNames)), ...
+    'Selected and reduced models differ');
+
+
