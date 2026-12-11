@@ -847,6 +847,10 @@ for k = 1:numDiagnosticModels
             h(1).YData(kingsRank), ...
             30, blue, 'filled');
 
+        text(ax, h(1).XData(kingsRank), h(1).YData(kingsRank), ...
+            '   Kings, NY', 'FontName', 'Arial', 'FontSize', 9, ...
+            'HorizontalAlignment', 'left', 'VerticalAlignment', 'middle');
+
         hold(ax, 'off');
     end
 
@@ -1017,7 +1021,7 @@ Table4 = table( ...
     't-stat', 'p-value', '95% CI'});
 disp(Table4)
 
-writetable(Table4, "Table 4. Reduced Regression Model.xlsx");
+%writetable(Table4, "Table 4. Reduced Regression Model.xlsx");
 
 % Following evidence of heteroscedasticity in the residual diagnostics,
 % heteroscedasticity-consistent standard errors (HC3) were calculated for
