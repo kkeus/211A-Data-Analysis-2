@@ -18,8 +18,6 @@ axStyle = {'Box', 'off', 'TickDir', 'out', ...
 %% Data Import & Set Up
 
 % import csv of crime data
-% T = readtable("cdi_data-2.csv", 'TextType', 'string'); 
-
 here = fileparts(mfilename('fullpath'));
 if isempty(here), here = pwd; end
 T = readtable(fullfile(here, 'cdi_data-2.csv'), 'TextType', 'string');
@@ -43,7 +41,8 @@ kings = T.cty == "Kings" & T.state == "NY";
 
 % data validation
 fprintf('Number of counties: %d\n', height(T));
-fprintf('Missing values:
+fprintf('Missing values: %d\n', sum(sum(ismissing(T))));
+fprintf('Kings County matches: %d\n', sum(kings));
 
 %% 1. Marginal Distributions
 
@@ -62,6 +61,8 @@ X = T{:, vars(:, 1)'}; % selected data
 
 % Calculate quartiles
 quartiles = prctile(X, [25 50 75]);
+
+%% Table 1: Summary Statistics
 
 % Create output table
 Table1 = table(vars(:, 2), sum(~isnan(X))', mean(X)', std(X)', min(X)', max(X)', ...
@@ -165,10 +166,7 @@ Table2 = table(predictorVars(:,2), r, p, r_log, p_log, ...
 disp(Table2)
 %writetable(Table2, "Table 2: Correlations with Crime Rate.xlsx")
 
-% Selectivity Analysis: Kings County, NY
-
-% Identify indices of Kings, NY
-kings = T.cty == "Kings" & T.state == "NY"; 
+% Sensitivity Analysis: Kings County, NY
 
 % Correlation between density and crime rate w/o kings county
 [r_density_without_Kings, p_density_without_Kings] = ...
@@ -210,6 +208,9 @@ for k = 1:numPred+1
 
         % plot individual counties
         scatter(ax, x, Y, 8, grey, 'filled', 'MarkerFaceAlpha', 0.6);
+
+        % highlight King's County
+        scatter(ax, x(kings), Y(kings), 20, blue, 'filled');
 
         if isLog(k)         
             % fit regression with log-transformed predictor
@@ -266,25 +267,19 @@ end
 
 %% 3. Candidate Regression Models
 
-
-%% Table 3: Candidate Regression Models
-
-% Log-transform selected quantitative predictors
-T.logpop = log10(T.pop); % log for population
-T.logdensity = log10(T.density); % log for density
-
-% encode geographic region as categorical predictor
-% northeast is reference
-T.regionC = categorical(T.region, 1:4, ...
-    {'Northeast', 'NorthCentral', 'South', 'West'});
-
 % Select variables for candidate regression models
 modelVars = {'crm1000', 'logpop', 'logdensity', 'pop18', 'pop65', ...
     'docs1000', 'beds1000', 'hsgrad', 'bagrad', 'poverty', ...
     'unemp', 'pcincome', 'regionC'};
 
+%% Table 3: Candidate Regression Models
+
 % Create Data Table for Models
 D = T(:, modelVars);
+
+% confirm complete data for model comparisons
+assert(~any(any(ismissing(D))), ...
+    'Missing values in regression data');
 
 % Create list of candidate models
 modelForms = ...
@@ -366,39 +361,65 @@ set(ax, axStyle{:});
 
 %% 4. Reduced Regression Model
 
+% stepwise selection starting with the full model
+step_model = stepwiselm(D, modelForms{end, 2}, ... 
+    'Lower', 'crm1000 ~ 1', ...
+    'Upper', modelForms{end, 2}, ...
+    'PEnter', 0.05, 'PRemove', 0.10, ...
+    'Verbose', 0);
+disp(step_model)
 
-% %% Reduced model: stepwise selection from all predictors, then the partial F-test for the dropped ones
-% step_model = stepwiselm(D, forms{end, 2}, 'Lower', 'crm1000 ~ 1', 'Upper', forms{end, 2}, ...
-%     'PEnter', 0.05, 'PRemove', 0.10, 'Verbose', 0)
-% reduced_form = 'crm1000 ~ logpop + logdensity + pop18 + beds1000 + poverty + regionC';
-% reduced = fitlm(D, reduced_form)
-% F_dropped = ((reduced.SSE-full_model.SSE)/(reduced.DFE-full_model.DFE))/(full_model.SSE/full_model.DFE)
-% df_dropped = [reduced.DFE-full_model.DFE full_model.DFE]
-% p_dropped = fcdf(F_dropped, df_dropped(1), df_dropped(2), 'upper')
+% fit selected reduced model
+reduced_form = ['crm1000 ~ logpop + logdensity + pop18 ' ...
+    '+ beds1000 + poverty + regionC'];
 
-% % %% Table 4
-% CI = coefCI(reduced);
-% Table4 = table(reduced.CoefficientNames', reduced.Coefficients.Estimate, reduced.Coefficients.SE, ...
-%     reduced.Coefficients.tStat, reduced.Coefficients.pValue, CI(:, 1), CI(:, 2), ...
-%     'VariableNames', {'Term', 'b', 'se', 't', 'p', 'CI_low', 'CI_high'})
-% 
-% %% Added terms, each tested against the reduced model with all counties and without Kings County
-% extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
-%     'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
-%     'poverty squared', [reduced_form ' + poverty^2']; ...
-%     'aged 18-34 squared', [reduced_form ' + pop18^2']};
-% reduced_k = fitlm(D(~kings, :), reduced_form);
-% Table5 = table('Size', [size(extra, 1) 6], 'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
-%     'VariableNames', {'Added_term', 'df', 'F', 'p', 'F_without_Kings', 'p_without_Kings'});
-% for k = 1:size(extra, 1)
-%     m = fitlm(D, extra{k, 2});
-%     mk = fitlm(D(~kings, :), extra{k, 2});
-%     df = reduced.DFE-m.DFE;
-%     F = ((reduced.SSE-m.SSE)/df)/(m.SSE/m.DFE);
-%     Fk = ((reduced_k.SSE-mk.SSE)/df)/(mk.SSE/mk.DFE);
-%     Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
-% end
-% Table5
+reduced = fitlm(D, reduced_form);
+disp(reduced)
+
+% confirm step model = reduced form
+disp(step_model.Formula)
+disp(reduced.Formula)
+
+% partial F-test for predictors excluded from reduced model
+df_dropped = reduced.DFE - full_model.DFE;
+
+MS_droped = (reduced.SSE - full_model.SSE)/df_dropped;
+MS_error = full_model.SSE/full_model.DFE;
+
+F_dropped = MS_dropped/MS_error;
+p_dropped = fcdf(F_dropped, df_dropped, full_model.DFE, 'upper');
+
+% display partial F-test results
+fprintf('\nPartial F-Test: Full vs. Reduced Model\n');
+fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
+    df_dropped, full_model.DFE, F_dropped, p_dropped);
+
+%% Table 4: Reduced Model Coefficients
+
+% calculate 95% confidence intervals
+CI = coefCI(reduced);
+
+Table4 = table(reduced.CoefficientNames', reduced.Coefficients.Estimate, reduced.Coefficients.SE, ...
+    reduced.Coefficients.tStat, reduced.Coefficients.pValue, CI(:, 1), CI(:, 2), ...
+    'VariableNames', {'Term', 'b', 'se', 't', 'p', 'CI_low', 'CI_high'})
+
+%% Added terms, each tested against the reduced model with all counties and without Kings County
+extra = {'poverty x region', [reduced_form ' + poverty:regionC']; ...
+    'poverty x log density', [reduced_form ' + poverty:logdensity']; ...
+    'poverty squared', [reduced_form ' + poverty^2']; ...
+    'aged 18-34 squared', [reduced_form ' + pop18^2']};
+reduced_k = fitlm(D(~kings, :), reduced_form);
+Table5 = table('Size', [size(extra, 1) 6], 'VariableTypes', [{'string'} repmat({'double'}, 1, 5)], ...
+    'VariableNames', {'Added_term', 'df', 'F', 'p', 'F_without_Kings', 'p_without_Kings'});
+for k = 1:size(extra, 1)
+    m = fitlm(D, extra{k, 2});
+    mk = fitlm(D(~kings, :), extra{k, 2});
+    df = reduced.DFE-m.DFE;
+    F = ((reduced.SSE-m.SSE)/df)/(m.SSE/m.DFE);
+    Fk = ((reduced_k.SSE-mk.SSE)/df)/(mk.SSE/mk.DFE);
+    Table5(k, :) = {extra{k, 1}, df, F, fcdf(F, df, m.DFE, 'upper'), Fk, fcdf(Fk, df, mk.DFE, 'upper')};
+end
+Table5
 
 %% 5. Influential Observations
 
