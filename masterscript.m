@@ -463,6 +463,10 @@ Table6.flagDFFITS = abs(Table6.DFFITS) > dffits_cut;
 Table6.flagDFBETAS = Table6.MaxDFBETAS > dfbetas_cut;
 
 % count the number of thresholds exceeded per county
+Table6.nFlags = Table6.flagStudRes + Table6.flagLeverage + ...
+    Table6.flagCooksD + Table6.flagDFFITS + Table6.flagDFBETAS;
+
+% rank counties by cooks distance
 Table6 = sortrows(Table6, 'CooksD', 'descend');
 
 % format county labels
@@ -496,13 +500,50 @@ Report6 = table(top10.Label, ...
     compose("%.3f", top10.Leverage), ...
     compose("%.3f", top10.CooksD), ...
     compose("%.2f", top10.DFFITS), ...
-    compose(".2f", top10.MaxDFBETAS), ...
-    top10.nFlags, ...
+    compose("%.2f", top10.MaxDFBETAS), ...
+    compose("%d", top10.nFlags), ...
     'VariableNames', {'County', 'Crimes per 1,000', 'Studentized residual', ...
     'Leverage', 'Cook''s distance', 'DFFITS', 'Max abs DFBETAS', 'Cutoffs exceeded'});
 disp(Report6)
 
 %writetable(Report6, fullfile(here, 'Table6.xlsx'));
+
+%% Figure 4: Influential Observations
+
+% create figure
+f = figure('Color', 'w', 'Units', 'pixels', 'Position', [40 40 800 500]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+hold(ax, 'on');
+
+% scale marker area according to cooks distance
+sz = 10 + 400*Table6.CooksD/max(Table6.CooksD);
+
+% plot all counties
+scatter(ax, Table6.Leverage, Table6.StudRes, ...
+    sz, grey, 'filled', 'MarkerFaceAlpha', 0.5);
+
+% highlight three counties with highest cook
+top = 1:3;
+scatter(ax, Table6.Leverage(top), Table6.StudRes(top), ...
+    sz(top), blue, 'filled');
+
+% diagnostic thresholds
+yline(ax, [-studres_cut studres_cut], '--', 'Color', grey);
+xline(ax, lev_cut, '--', 'Color', grey);
+
+% format axes
+xlabel(ax, 'Leverage');
+ylabel(ax, 'Studentized residual');
+
+xlim(ax, [0 0.2]);
+ylim(ax, [-5 14]);
+
+set(ax, axStyle{:});
+hold(ax, 'off')
+
+%exportgraphics(f, fullfile(here, 'Figure4.png'), 'Resolution', 300);
+
 
 %% 6. Linearity & Additivity
 
