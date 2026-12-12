@@ -415,14 +415,14 @@ fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
 CI = coefCI(reduced);
 
 % extract model coefficients and statistics
-Table4 = table(reduced.CoefficientNames', ...
+Table4_OLS = table(reduced.CoefficientNames', ...
     reduced.Coefficients.Estimate, ...
     reduced.Coefficients.SE, ...
     reduced.Coefficients.tStat, ...
     reduced.Coefficients.pValue, ...
     CI(:,1), CI(:,2), ...
     'VariableNames', {'Term', 'b', 'SE', 't', 'p', 'CI_low', 'CI_high'});
-disp(Table4)
+disp(Table4_OLS)
 
 %writetable(Table4, "Table 4 - Reduced Model Coefficients.xlsx")
 
@@ -449,7 +449,7 @@ numSlopes = numCoef - 1;                        % excludes intercept
 studres_cut = 3;
 lev_cut     = 2*(numCoef)/n;
 cooks_cut   = 4/n;
-dffits_cut  = 2*sqrt(numSlopes/n);
+dffits_cut  = 2*sqrt(numCoef/n);
 dfbetas_cut = 2/sqrt(n);
 
 % extract diagnostic statistics
@@ -462,7 +462,7 @@ dfbetas = reduced.Diagnostics.Dfbetas;
 % maximum absolute DFBETAS across coefficients for each county
 maxDfbetas = max(abs(dfbetas), [], 2);
 
-%% Table 6: Influential Observations
+%% Table 5: Influential Observations
 
 % diagnostic statistics for each county
 Table5 = table(T.cty, T.state, T.crm1000, ...
@@ -1087,12 +1087,12 @@ ciFormatted = compose('[%.3f, %.3f]', ...
     CI_HC3(:,1), CI_HC3(:,2));
 
 % produce report table
-Table4 = table( ...
+Report4 = table( ...
     predictorNames, bFormatted, seFormatted, ...
     tFormatted, pFormatted, ciFormatted, ...
     'VariableNames', {'Predictor', 'Estimate', 'Robust SE', ...
     't-stat', 'p-value', '95% CI'});
-disp(Table4)
+disp(Report4)
 
 %writetable(Table4, "Table 4. Reduced Regression Model.xlsx");
 
