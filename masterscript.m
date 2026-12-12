@@ -1307,8 +1307,16 @@ linearityComparison = table ( ...
     'p_OLS_noKings', 'p_HC3_noKings'});
 
 % ID changes to significance
+alpha = 0.05;
+
 linearityComparison.sigChanged = ...
-    (Table6.p_without_Kings < 0.05) ~= (p_extra_HC3(:,2) < 0.05);
+    (linearityComparison.p_OLS < alpha) ~= ...
+    (linearityComparison.p_HC3 < alpha);
+
+linearityComparison.sigChanged_noKings = ...
+    (linearityComparison.p_OLS_noKings < alpha) ~= ...
+    (linearityComparison.p_HC3_noKings < alpha);
+
 disp(linearityComparison)
 
 %% Revised Table 6: HC3 linearity and additivity tests
