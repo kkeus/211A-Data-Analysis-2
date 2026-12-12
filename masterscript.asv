@@ -1483,7 +1483,7 @@ for k = 1:3
         povertyStats(rowP,:) = [nP, adjR2P, sP, looRMSE, looMAE];
 
         % adjusted predictions using all counties
-        if k == 1 % linear
+        if k == 1              % linear
             GP = repmat(mean(XP,1), numel(povertyGrid),1);
             GP(:,povertyCol) = gridCentered; 
             if j == 2          % update quad term for expanded model
@@ -1505,6 +1505,16 @@ for k = 1:3
             pValP = 2*tcdf(-abs(tP), dfP);
             critP = tinv(0.975, dfP);
             ciP = [bP - critP * seP, bP + critP * seP];
+
+            if k == 1
+                varFitP = sum((GP*VP).*GP, 2); % variance of estimated mean response
+                seFitP = sqrt(varFitP); % SE of estimated mean response
+                
+                bandP = critP*seFitP; % CI half width
+                lowerP = povertyFit(:,2) - bandP;
+                upperP = povertyFit(:,2) + bandP;
+            end
+
 
             % quadratric coef names
             termsP = ["(Intercept)"; 
@@ -1578,8 +1588,19 @@ povertyComparison = addvars(povertyComparison, ...
     'NewVariableNames', {'Sample', 'Model'});
 disp(povertyComparison)
 
-%% Figure 6: Quadratic
+%% Figure 6: Adjusted Crime Rate & Poverty
 
+% create figure
+f = figure('Color','w', 'Units', 'pixels','Position', [40 40 850 550]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+hold(ax, 'on');
+
+% HC3 confidence band
+band  = fill(ax, ...
+    [povertyGrid; flipud(povertyGrid)], ...
+    [lowerP; flipud(upperP)], ...
+    blue, 'FaceAlpha', 0.15, 'EdgeColor','none');
 
 
 

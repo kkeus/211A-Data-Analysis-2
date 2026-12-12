@@ -1506,6 +1506,16 @@ for k = 1:3
             critP = tinv(0.975, dfP);
             ciP = [bP - critP * seP, bP + critP * seP];
 
+            if k == 1
+                varFitP = sum((GP*VP).*GP, 2); % variance of estimated mean response
+                seFitP = sqrt(varFitP); % SE of estimated mean response
+                
+                bandP = critP*seFitP; % CI half width
+                lowerP = povertyFit(:,2) - bandP;
+                upperP = povertyFit(:,2) + bandP;
+            end
+
+
             % quadratric coef names
             termsP = ["(Intercept)"; 
                 string(Xred.Properties.VariableNames)';
@@ -1578,11 +1588,62 @@ povertyComparison = addvars(povertyComparison, ...
     'NewVariableNames', {'Sample', 'Model'});
 disp(povertyComparison)
 
-%% Figure 6: Quadratic
+%% Figure 6: Adjusted Crime Rate & Poverty
 
+% create figure
+f = figure('Color','w', 'Units', 'pixels','Position', [40 40 850 550]);
+if exist('theme', 'file'), theme(f, 'light'); end
+ax = axes(f);
+hold(ax, 'on');
 
+% HC3 confidence band
+band  = fill(ax, ...
+    [povertyGrid; flipud(povertyGrid)], ...
+    [lowerP; flipud(upperP)], ...
+    blue, 'FaceAlpha', 0.15, 'EdgeColor','none');
 
+% linear regression curve
+lin = plot(ax, povertyGrid, povertyFit(:,1), ...
+    '--', 'Color', grey, 'LineWidth', 1.8);
 
+% quadratic regression curve
+quadLine = plot(ax, povertyGrid, povertyFit(:,2), ...
+    '-', 'Color', blue, 'LineWidth', 2.3);
+
+% observed poverty distribution
+yl = ylim(ax);
+rugY = yl(1) + 0.025*diff(yl);
+
+plot(ax, D.poverty, ...
+    repmat(rugY, height(D), 1), ...
+    '|', 'Color', grey, 'MarkerSize', 7, ...
+    'HandleVisibility', 'off');
+
+% format axes
+ylim(ax, yl);
+xlim(ax, [0 38]);
+xlabel(ax,'Population below poverty level (%)');
+ylabel(ax,'Adjusted crimes per 1,000 residents');
+
+legend(ax, [lin, quadLine, band], ...
+    {'Linear model', ...
+    'Quadratic model', ...
+    '95% HC3 confidence interval'}, ...
+    'Location', 'northwest', ...
+    'Box', 'off');
+set(ax, axStyle{:});
+hold(ax, 'off');
+
+%exportgraphics(f, fullfile(here, 'Figure6.png'), ...
+%    'Resolution', 300);
+
+% Figure 6. Adjusted relationship between county poverty and crime rate.
+% Predicted crime rates were obtained from linear and quadratic poverty
+% models, averaging over the observed distribution of the remaining
+% predictors. The dashed grey and solid blue lines represent the linear and
+% quadratic models, respectively. Shading indicates the pointwise 95% HC3
+% robust confidence interval for the quadratic model. Vertical marks along
+% the horizontal axis represent observed county poverty levels.
 
 
 
