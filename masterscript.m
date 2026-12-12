@@ -1106,7 +1106,7 @@ RcovR = Rm*covHC3Full*Rm';
 W_dropped = Rb'*(RcovR\Rb); % wald stat
 F_dropped_HC3 = W_dropped/q;
 df_error = full_model.DFE;
-p_dropped_HC3 = fcdf(F_dropped_HC3, 1, df_error, 'upper');
+p_dropped_HC3 = fcdf(F_dropped_HC3, q, df_error, 'upper');
 
 %disp results
 fprintf('\nHC3 Robust Joint Wald Test:\n')
