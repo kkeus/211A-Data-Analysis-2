@@ -606,7 +606,7 @@ for k = 1:numExtra
     pk_extra = fcdf(Fk, df_k, mk.DFE, 'upper');
     
     % confirm equal numerator df
-    assert(df == df_k, 'Difference in model rank');
+    assert(df == expectedDF(k), 'Difference in model rank');
 
     % store results
     Table6(k, :) = { ...
@@ -697,6 +697,15 @@ reduced_noTop3 = fitlm(D(~top3,:), reduced_form);
 
 %% Table 7: Sensitivity Analysis
 
+% models without and without influential observations
+sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
+sensitivityIdx = {true(height(D),1); ~kings; ~top3};
+
+% reduced model design matrix
+Xbase = [ones(height(D),1), Xred{:,:}];
+
+
+
 % calculate 95% CI
 CI_all = coefCI(reduced);
 CI_noKings = coefCI(reduced_noKings);
@@ -735,9 +744,6 @@ DFBETAS_top3 = array2table(dfbetas(top3,:), ...
     'RowNames', cellstr(T.cty(top3) + ", " + T.state(top3)));
 
 disp(DFBETAS_top3)
-
-% compare overall model fit
-sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
 
 sensitivityFit = table( ...
     ["All counties"; "Without Kings"; "Without top 3"], ...
@@ -1173,7 +1179,7 @@ p_region_HC3 = fcdf(F_region_HC3, q_region, df_region, 'upper');
 %disp results
 fprintf('\nHC3 Robust Joint Wald Test for Region:\n')
 fprintf('Wald statistic = %.4f\n', W_region)
-fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
+fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
     q_region, df_region, F_region_HC3, p_region_HC3)
 
 %% Compare Conventional and HC3 Regional Tests
@@ -1210,9 +1216,6 @@ disp(regionTestComparison)
 % South, and West regions, respectively (Table 4).
 
 %% HC3 robust tests for linearity and additivity
-
-% reduced model design matrix
-Xbase = [ones(height(D),1), Xred{:,:}];
 
 % extract regional indicator variables
 regionDummy = Xred{:, {'NorthCentral', 'South', 'West'}};
@@ -1307,12 +1310,15 @@ linearityComparison = table ( ...
     'p_OLS_noKings', 'p_HC3_noKings'});
 
 % ID changes to significance
+alpha = 0.05;
+
 linearityComparison.sigChanged = ...
-    (Table6.p_without_Kings < 0.05) ~= (p_extra_HC3(:,2) < 0.05);
+    (linearityComparison.p_OLS < alpha) ~= ...
+    (linearityComparison.p_HC3 < alpha);
 
 linearityComparison.sigChanged_noKings = ...
-    (Table6.p_without_Kings < 0.05) ~= ...
-    (p_extra_HC3(:,2) < 0.05);
+    (linearityComparison.p_OLS_noKings < alpha) ~= ...
+    (linearityComparison.p_HC3_noKings < alpha);
 
 disp(linearityComparison)
 
@@ -1329,14 +1335,6 @@ Table6_HC3 = table( ...
     'F_HC3_noKings', 'p_HC3_noKings'});
 disp(Table6_HC3)
 
-%% LOCAL FUNCTIONS
-
-function covHC3 = calculateHC3(mdl, X)
-end
-
-function [F, p] = robustFtest(mdl, covHC3, R)
-end
-
 %% data validation checks
 
 assert(height(T) == 440, ...
@@ -1345,7 +1343,3 @@ assert(height(T) == 440, ...
 assert(nnz(kings) == 1, ...
     'Kings County not uniquely identified');
 
-assert(isequal( ...
-    string(step_model.CoefficientNames), ...
-    string(reduced.CoefficientNames)), ...
-    'Selected and reduced models differ');

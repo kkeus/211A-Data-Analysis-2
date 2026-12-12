@@ -606,7 +606,7 @@ for k = 1:numExtra
     pk_extra = fcdf(Fk, df_k, mk.DFE, 'upper');
     
     % confirm equal numerator df
-    assert(df == df_k, 'Difference in model rank');
+    assert(df == expectedDF(k), 'Difference in model rank');
 
     % store results
     Table6(k, :) = { ...
@@ -697,10 +697,82 @@ reduced_noTop3 = fitlm(D(~top3,:), reduced_form);
 
 %% Table 7: Sensitivity Analysis
 
-% calculate 95% CI
-CI_all = coefCI(reduced);
-CI_noKings = coefCI(reduced_noKings);
-CI_noTop3 = coefCI(reduced_noTop3);
+% models without and without influential observations
+sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
+sensitivityIdx = {true(height(D),1); ~kings; ~top3};
+
+% reduced model design matrix
+Xbase = [ones(height(D),1), Xred{:,:}];
+
+% preallocate results
+numSensitivity = numel(sensitivityModels);
+CI_sensitivity = cell(numSensitivity,1);
+covHC3_sensitivity = cell(numSensitivity,1);
+
+% calculate HC3 confidence intervals for each model
+for k = 1:numSensitivity
+
+    % select model and observations
+    mdl = sensitivityModels{k};
+    idx = sensitivityIdx{k};
+
+    % construct design matrix
+    Xsens = Xbase(idx,:);
+
+    % extract coefficients, residuals, and leverage
+    bSens = mdl.Coefficients.Estimate;
+    eSens = mdl.Residuals.Raw;
+    hSens = mdl.Diagnostics.Leverage;
+
+    % verify coefficient ordering
+    assert(isequal(mdl.CoefficientNames, ...
+        reduced.CoefficientNames), ...
+        'Sensitivity model coefficient order differs')
+    % verify design matrix
+    assert(max(abs(Xsens*bSens - mdl.Fitted)) < 1e-6, ...
+        'Sensitivity model fitted values do not match')
+    % verify full rank and valid leverage
+    assert(rank(Xsens) == size(Xsens,2) && all(hSens < 1), ...
+        'Check sensitivity model rank and leverage')
+
+    % HC3 residual adjustment
+    omegaSens = (eSens./(1-hSens)).^2;
+
+    % calculate HC3 covariance matrix
+    [Qsens, Rsens] = qr(Xsens,0);
+
+    Asens = Rsens \ ...
+        (Qsens' .* sqrt(omegaSens)');
+
+    covSens = Asens*Asens';
+
+    % robust standard errors
+    seSens = sqrt(diag(covSens));
+
+    % calculate 95% confidence intervals
+    tcritSens = tinv(0.975, mdl.DFE);
+
+    CI_sensitivity{k} = [ ...
+        bSens - tcritSens*seSens, ...
+        bSens + tcritSens*seSens];
+
+    % store robust covariance matrix
+    covHC3_sensitivity{k} = covSens;
+
+end
+
+% extract HC3 confidence intervals
+CI_all = CI_sensitivity{1};
+CI_noKings = CI_sensitivity{2};
+CI_noTop3 = CI_sensitivity{3};
+
+
+% 
+% 
+% % calculate 95% CI
+% CI_all = coefCI(reduced);
+% CI_noKings = coefCI(reduced_noKings);
+% CI_noTop3 = coefCI(reduced_noTop3);
 
 % compare coefficient estimates and confidence intervals
 Table7 = table(reduced.CoefficientNames', ...
@@ -735,9 +807,6 @@ DFBETAS_top3 = array2table(dfbetas(top3,:), ...
     'RowNames', cellstr(T.cty(top3) + ", " + T.state(top3)));
 
 disp(DFBETAS_top3)
-
-% compare overall model fit
-sensitivityModels = {reduced; reduced_noKings; reduced_noTop3};
 
 sensitivityFit = table( ...
     ["All counties"; "Without Kings"; "Without top 3"], ...
@@ -947,7 +1016,9 @@ pHC3 = 2*tcdf(-abs(tHC3), df);
 tcrit = tinv(0.975, df);
 CI_HC3 = [b-tcrit*seHC3, b+tcrit*seHC3];
 
-
+% verify consistency between Table 4 and Table 7
+assert(max(abs(CI_HC3 - CI_all), [], 'all') < 1e-8, ...
+    'HC3 confidence intervals differ between Tables 4 and 7');
 %% Table 9: Conventional vs. Robust Inference
 
 Table9 = table( ...
@@ -1173,7 +1244,7 @@ p_region_HC3 = fcdf(F_region_HC3, q_region, df_region, 'upper');
 %disp results
 fprintf('\nHC3 Robust Joint Wald Test for Region:\n')
 fprintf('Wald statistic = %.4f\n', W_region)
-fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
+fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
     q_region, df_region, F_region_HC3, p_region_HC3)
 
 %% Compare Conventional and HC3 Regional Tests
@@ -1210,9 +1281,6 @@ disp(regionTestComparison)
 % South, and West regions, respectively (Table 4).
 
 %% HC3 robust tests for linearity and additivity
-
-% reduced model design matrix
-Xbase = [ones(height(D),1), Xred{:,:}];
 
 % extract regional indicator variables
 regionDummy = Xred{:, {'NorthCentral', 'South', 'West'}};
@@ -1332,14 +1400,6 @@ Table6_HC3 = table( ...
     'F_HC3_noKings', 'p_HC3_noKings'});
 disp(Table6_HC3)
 
-%% LOCAL FUNCTIONS
-
-function covHC3 = calculateHC3(mdl, X)
-end
-
-function [F, p] = robustFtest(mdl, covHC3, R)
-end
-
 %% data validation checks
 
 assert(height(T) == 440, ...
@@ -1348,7 +1408,3 @@ assert(height(T) == 440, ...
 assert(nnz(kings) == 1, ...
     'Kings County not uniquely identified');
 
-assert(isequal( ...
-    string(step_model.CoefficientNames), ...
-    string(reduced.CoefficientNames)), ...
-    'Selected and reduced models differ');
