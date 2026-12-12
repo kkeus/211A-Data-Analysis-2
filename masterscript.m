@@ -696,7 +696,6 @@ top3(cookOrder(1:3)) = true;
 % display selected counties
 disp(T(top3, {'cty', 'state'}))
 
-
 % top3 = reduced.Diagnostics.CooksDistance > 0.05;
 % T(top3, {'cty', 'state'})      % Kings, St. Louis, Hidalgo
 % check same value:
@@ -1361,6 +1360,39 @@ Table6_HC3 = table( ...
     'F_HC3', 'p_HC3', ...
     'F_HC3_noKings', 'p_HC3_noKings'});
 disp(Table6_HC3)
+
+termNames = [
+    "Poverty × Region"
+    "Poverty × Log Population Density"
+    "Poverty²"
+    "Population Aged 18–34²"
+    ];
+
+% format F, p
+FFormatted = compose('%.3f', Table6_HC3.F_HC3);
+FkFormatted = compose('%.3f', Table6_HC3.F_HC3_noKings);
+
+pFormatted = compose('%.4f', Table6_HC3.p_HC3);
+pFormatted(Table6_HC3.p_HC3 < 0.001) = {'<0.001'};
+
+pkFormatted = compose('%.4f', Table6_HC3.p_HC3_noKings);
+pkFormatted(Table6_HC3.p_HC3_noKings < 0.001) = {'<0.001'};
+
+% create formatted report table
+Report6 = table( ...
+    termNames, ...
+    Table6_HC3.df, ...
+    FFormatted, ...
+    pFormatted, ...
+    FkFormatted, ...
+    pkFormatted, ...
+    'VariableNames', {'Additional Term', 'df', ...
+    'F', 'p-value', ...
+    'F without Kings', 'p-value without Kings'});
+
+disp(Report6)
+%writetable(Report6, fullfile(here, 'Table6.xlsx'));
+
 
 %% 11. Investigation of Nonlinearity in Poverty
 
