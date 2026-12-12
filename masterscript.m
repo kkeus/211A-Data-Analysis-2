@@ -1393,6 +1393,60 @@ Table6_HC3 = table( ...
     'F_HC3_noKings', 'p_HC3_noKings'});
 disp(Table6_HC3)
 
+%% 11. Investigation of Nonlinearity in Poverty
+
+% mean-center poverty
+povertyMean = mean(D.poverty);
+
+% ID poverty column in design matrix
+povertyCol = find(strcmp(Xred.Properties.VariableNames, 'poverty')) + 1;
+assert(isscalar(povertyCol), 'Poverty column not uniquely identified')
+
+% construct centered linear design matrix
+Xlin = Xbase;
+Xlin(:,povertyCol) = D.poverty - povertyMean;
+
+% quadratic design matrix
+Xquad = [Xlin, Xlin(:, povertyCol).^2];
+
+% sanity check... compare correlations before/after centering
+r_uncentered = corr(D.poverty, D.poverty.^2);
+r_centered = corr(Xlin(:, povertyCol), Xquad(:, end));
+disp([r_uncentered, r_centered]) % 0.9251 vs. 0.6024
+
+% define model design matrix
+povertyDesigns = {Xlin, Xquad};
+
+povertySamples = [
+    "All counties"
+    "Without Kings, NY"
+    "Without top three"];
+povertyForms = [
+    "Linear"
+    "Quandratic"];
+
+% preallocate
+povertyStats = zeros(6,5);
+curveStats = zeros(3,6);
+povertyCoefficients = cell(3,1);
+
+% poverty values for adjusted regression curves
+povertyGrid = linspace(min(D.poverty), max(D.poverty), 250)';
+gridCentered = povertyGrid - povertyMean;
+
+% preallocate
+povertyFit = zeros(numel(povertyGrid), 2)11;
+
+
+
+
+
+
+
+
+
+
+
 %% data validation checks
 
 assert(height(T) == 440, ...

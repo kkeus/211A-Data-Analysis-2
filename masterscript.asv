@@ -44,6 +44,18 @@ fprintf('Number of counties: %d\n', height(T));
 fprintf('Missing values: %d\n', sum(sum(ismissing(T))));
 fprintf('Kings County matches: %d\n', sum(kings));
 
+% predictor names
+predictorNames = [
+    "Intercept"
+    "Log Population"
+    "Log Population Density"
+    "Population Aged 18-34 (%)"
+    "Hospital Beds per 1,000 Residents"
+    "Population Below Poverty Level (%)"
+    "Region: North Central"
+    "Region: South"
+    "Region: West"];
+
 %% 1. Marginal Distributions
 
 % vars selects variables of interest/ attaches them to full variable name
@@ -781,7 +793,7 @@ disp(Table7)
 %writetable(Table7, fullfile(here, 'Table7.xlsx'));
 
 % format coefficient estimates and 95% CIs for reporting
-Report7 = table(string(reduced.CoefficientNames'), ...
+Report7 = table(string(predictorNames), ...
     compose("%.2f [%.2f, %.2f]", ...
     Table7.b_all, CI_all(:,1), CI_all(:,2)), ...
     compose("%.2f [%.2f, %.2f]", ...
@@ -1055,18 +1067,6 @@ Table4_HC3 = table( ...
     CI_HC3(:,1), CI_HC3(:,2), ...
     'VariableNames', {'Term', 'b', 'SE_HC3', 't_HC3', 'p_HC3', ...
     'CI_low', 'CI_high'});
-
-% predictor names
-predictorNames = [
-    "Intercept"
-    "Log Population"
-    "Log Population Density"
-    "Population Aged 18-34 (%)"
-    "Hospital Beds per 1,000 Residents"
-    "Population Below Poverty Level (%)"
-    "Region: North Central"
-    "Region: South"
-    "Region: West"];
 
 % format coef est, test stats, p; combine CI limits
 bFormatted = compose('%.3f', b);
@@ -1392,6 +1392,49 @@ Table6_HC3 = table( ...
     'F_HC3', 'p_HC3', ...
     'F_HC3_noKings', 'p_HC3_noKings'});
 disp(Table6_HC3)
+
+%% 11. Investigation of Nonlinearity in Poverty
+
+% mean-center poverty
+povertyMean = mean(D.poverty);
+
+% ID poverty column in design matrix
+povertyCol = find(strcmp(Xred.Properties.VariableNames, 'poverty')) + 1;
+assert(isscalar(povertyCol), 'Poverty column not uniquely identified')
+
+% construct centered linear design matrix
+Xlin = Xbase;
+Xlin(:,povertyCol) = D.poverty - povertyMean;
+
+% quadratic design matrix
+Xquad = [Xlin, Xlin(:, povertyCol).^2];
+
+% sanity check... compare correlations before/after centering
+r_uncentered = corr(D.poverty, D.poverty.^2);
+r_centered = corr(Xlin(:, povertyCol), Xquad(:, end));
+disp([r_uncentered, r_centered]) % 0.9251 vs. 0.6024
+
+% define model design matrix
+povertyDesigns = {Xlin, Xquad};
+
+povertySamples = [
+    "All counties"
+    "Without Kings, NY"
+    "Without top three"];
+povertyForms = [
+    "Linear"
+    "Quandratic"];
+
+% preallocate
+povertyStats = zeros(6,5);
+
+
+
+
+
+
+
+
 
 %% data validation checks
 
