@@ -1106,9 +1106,74 @@ RcovR = Rm*covHC3Full*Rm';
 W_dropped = Rb'*(RcovR\Rb); % wald stat
 F_dropped_HC3 = W_dropped/q;
 df_error = full_model.DFE;
-p_dropped_HC3 = fcdf(F_dropped)
+p_dropped_HC3 = fcdf(F_dropped_HC3, q, df_error, 'upper');
 
+%disp results
+fprintf('\nHC3 Robust Joint Wald Test:\n')
+fprintf('Wald statistic = %.4f\n', W_dropped)
+fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
+    q, df_error, F_dropped_HC3, p_dropped_HC3)
 
+% comparison table
+testName = [
+    "Conventional Partial F-Test"
+    "HC3 Robust Wald F-Test"];
+
+testComparison = table( ...
+    testName, ...
+    [df_dropped; q], ...
+    [full_model.DFE; df_error], ...
+    [F_dropped; F_dropped_HC3], ...
+    [p_dropped; p_dropped_HC3], ...
+    [p_dropped; p_dropped_HC3] < 0.05, ...
+    'VariableNames', {'Test', 'DF1', 'DF2', ...
+    'F', 'p-value', 'Significant'});
+disp(testComparison)
+
+% A partial F-test was conducted to assess the joint contribution of the
+% six predictors excluded during stepwise selection. Given evidence of
+% heteroscedasticity, an HC3 robust Wald test was additionally conducted as
+% a sensitivity analysis.
+
+% The six excluded predictors did not jointly provide a statistically
+% significant improvement in model fit (partial F(6, 425) = 0.523, p =
+% 0.7912). This conclusion was unchanged following HC3 adjustment (Wald
+% F(6, 425) = 0.619, p = 0.7152). The reduced model was retained for
+% parsimony.
+
+%% HC3 robust joitn wald test for geographic region
+
+% ID regional coef in reduced model
+regionIdx = startsWith(reducedTerms, "regionC_");
+regionTerms = reducedTerms(regionIdx);
+q_region = sum(regionIdx); % num of restrictions
+
+% verify 3 regional coefficients
+assert(q_region == 3, ...
+    'Unexpected number of regional coefficients')
+disp('Regional predictors:')
+disp(regionTerms')
+
+% region restriction matrix
+Rm_Region = eye(length(b));
+Rm_Region = Rm_Region(regionIdx,:);
+
+% calc region restricted coef and cov, wald, f, and p
+Rb_region = Rm_Region*b;
+RcovR_region = Rm_Region*covHC3*Rm_Region';
+
+W_region = Rb_region'*(RcovR_region\Rb_region); % wald stat
+F_region_HC3 = W_region/q_region; % f stat
+df_region = reduced.DFE;
+p_region_HC3 = fcdf(F_region_HC3, q_region, df_region, 'upper');
+
+%disp results
+fprintf('\nHC3 Robust Joint Wald Test for Region:\n')
+fprintf('Wald statistic = %.4f\n', W_region)
+fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
+    q_region, df_region, F_region_HC3, p_region_HC3)
+
+%% Compare Conventional and HC3
 
 
 %% LOCAL FUNCTIONS
