@@ -1481,9 +1481,65 @@ for k = 1:3
         % store results
         rowP = 2*(k-1) + j;
         povertyStats(rowP,:) = [nP, adjR2P, sP, looRMSE, looMAE];
+
+        % adjusted predictions using all counties
+        if k == 1              % linear
+            GP = repmat(mean(XP,1), numel(povertyGrid),1);
+            GP(:,povertyCol) = gridCentered; 
+            if j == 2          % update quad term for expanded model
+                GP(:,end) = gridCentered.^2;
+            end
+
+            povertyFit(:,j) = GP*bP; % adj fitted values
+        end
+
+        if j == 2 % quadratic model
+            
+            % HC3 covariance matrix
+            AP = BP .* looP';
+            VP = AP*AP';
+            
+            % robust stats
+            seP = sqrt(diag(VP)); % robust SE
+            tP = bP./seP;
+            pValP = 2*tcdf(-abs(tP), dfP);
+            critP = tinv(0.975, dfP);
+            ciP = [bP - critP * seP, bP + critP * seP];
+
+            % quadratric coef names
+            termsP = ["(Intercept)"; 
+                string(Xred.Properties.VariableNames)';
+                "povertyCenteredSquared"];
+            termsP(povertyCol) = "povertyCentered";
+
+            % store robust info
+            povertyCoefficients{k} = table( ...
+                termsP, bP, seP, tP, pValP, ciP, ...
+                'VariableNames', {'Term', 'Estimate', 'SE_HC3', ...
+                't', 'p_HC3', 'CI95'});
+            
+            % extract linear/quad poverty coef
+            bLinearP = bP(povertyCol);
+            bQuadP = bP(end);
+            vertexP = povertyMean - bLinearP/(2*bQuadP); % turning point original pov scale
+
+            % store curve stats
+            curveStats(k,:) = [
+                bLinearP, bQuadP, ciP(end,1), ciP(end,2), pValP(end), vertexP];
+        end
     end
 end
 disp(povertyStats)
+
+% just some checks
+    % number of counties above estimated turning point
+    numAboveVertex = nnz(D.poverty > curveStats(1,6));
+    
+    % percentage of counties above estimated turning point
+    pctAboveVertex = 100*numAboveVertex/height(D);
+    
+    fprintf('Counties above turning point: %d (%.2f%%)\n', ...
+        numAboveVertex, pctAboveVertex)
 
 linearRows = 1:2:6;
 quadRows = 2:2:6;
@@ -1498,12 +1554,31 @@ povertyImprovement = table( ...
     pctReduction(:,1), pctReduction(:,2), pctReduction(:,3), ...
     'VariableNames', {'Sample', 'DeltaAdjR2', ...
     'ResidualSE_pct', 'RMSE_pct', 'MAE_pct'});
-
 disp(povertyImprovement)
 
-% adjusted
+%% Summary of Quadratic Poverty Estimates
 
+povertyCurvature = array2table(curveStats, ...
+    'VariableNames', {'SlopeAtMean', 'Quadratic', ...
+    'CI_low', 'CI_high', 'p_HC3', 'VertexPct'});
+povertyCurvature = addvars(povertyCurvature, ...
+    povertySamples, 'Before', 1, 'NewVariableNames', {'Sample'});
 
+disp(povertyCurvature)
+
+%% Comparison of Linear and Quadratic Model Performance
+
+povertyComparison = array2table(povertyStats, ...
+    'VariableNames', {'n', 'Adjusted_R2', ...
+    'Residual_SE', 'LOO_RMSE', 'LOO_MAE'});
+povertyComparison = addvars(povertyComparison, ...
+    repelem(povertySamples,2), ...
+    repmat(povertyForms,3,1), ...
+    'Before', 1, ...
+    'NewVariableNames', {'Sample', 'Model'});
+disp(povertyComparison)
+
+%% Figure 6: Quadratic
 
 
 
