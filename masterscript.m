@@ -1513,8 +1513,15 @@ for k = 1:3
                 bandP = critP*seFitP; % CI half width
                 lowerP = povertyFit(:,2) - bandP;
                 upperP = povertyFit(:,2) + bandP;
-            end
+                
+                % prediction matrix at observed poverty levels
+                Gobs = repmat(mean(XP,1), nP, 1);
+                Gobs(:,povertyCol) = XP(:,povertyCol);
+                Gobs(:,end) = XP(:,end);
 
+                % calculate adjusted county observations
+                adjustedCrime = Gobs*bP + eP;
+            end
 
             % quadratric coef names
             termsP = ["(Intercept)"; 
@@ -1588,63 +1595,103 @@ povertyComparison = addvars(povertyComparison, ...
     'NewVariableNames', {'Sample', 'Model'});
 disp(povertyComparison)
 
-%% Figure 6: Adjusted Crime Rate & Poverty
+%% Figure 6: Adjusted Crime Rate and Poverty
 
 % create figure
-f = figure('Color','w', 'Units', 'pixels','Position', [40 40 850 550]);
+f = figure('Color', 'w', 'Units', 'pixels', ...
+    'Position', [40 40 900 520]);
+
 if exist('theme', 'file'), theme(f, 'light'); end
+
 ax = axes(f);
 hold(ax, 'on');
 
+% define axis limits
+xLimits = [0 38];
+yLimits = [0 160];
+
+xlim(ax, xLimits);
+ylim(ax, yLimits);
+
+% verify only Kings County exceeds plotting range
+assert(isequal(adjustedCrime > yLimits(2) | ...
+    adjustedCrime < yLimits(1), kings), ...
+    'Unexpected observations outside Figure 6 limits')
+
 % HC3 confidence band
-band  = fill(ax, ...
+band = fill(ax, ...
     [povertyGrid; flipud(povertyGrid)], ...
     [lowerP; flipud(upperP)], ...
-    blue, 'FaceAlpha', 0.15, 'EdgeColor','none');
+    blue, ...
+    'FaceAlpha', 0.15, ...
+    'EdgeColor', 'none');
+
+% adjusted county observations
+pts = scatter(ax, ...
+    D.poverty(~kings), adjustedCrime(~kings), ...
+    12, grey, 'filled', ...
+    'MarkerFaceAlpha', 0.45);
 
 % linear regression curve
 lin = plot(ax, povertyGrid, povertyFit(:,1), ...
-    '--', 'Color', grey, 'LineWidth', 1.8);
+    '--', 'Color', grey, ...
+    'LineWidth', 1.8);
 
 % quadratic regression curve
 quadLine = plot(ax, povertyGrid, povertyFit(:,2), ...
-    '-', 'Color', blue, 'LineWidth', 2.3);
+    '-', 'Color', blue, ...
+    'LineWidth', 2.3);
 
-% observed poverty distribution
-yl = ylim(ax);
-rugY = yl(1) + 0.025*diff(yl);
+% Kings County off-scale annotation
+kingsX = D.poverty(kings);
+kingsY = adjustedCrime(kings);
 
-plot(ax, D.poverty, ...
-    repmat(rugY, height(D), 1), ...
-    '|', 'Color', grey, 'MarkerSize', 7, ...
+% arrow shaft
+plot(ax, [kingsX kingsX], [138 156], ...
+    'Color', blue, ...
+    'LineWidth', 1.5, ...
     'HandleVisibility', 'off');
 
-% format axes
-ylim(ax, yl);
-xlim(ax, [0 38]);
-xlabel(ax,'Population below poverty level (%)');
-ylabel(ax,'Adjusted crimes per 1,000 residents');
+% arrowhead
+plot(ax, kingsX, 157, '^', ...
+    'MarkerSize', 7, ...
+    'MarkerFaceColor', blue, ...
+    'MarkerEdgeColor', blue, ...
+    'HandleVisibility', 'off');
 
-legend(ax, [lin, quadLine, band], ...
-    {'Linear model', ...
+% label Kings County
+text(ax, kingsX + 0.6, 147, ...
+    sprintf('Kings, NY: %.1f (off scale)', kingsY), ...
+    'Color', blue, ...
+    'FontName', 'Arial', ...
+    'FontSize', 10, ...
+    'HorizontalAlignment', 'left', ...
+    'VerticalAlignment', 'middle');
+
+% format axes
+xlabel(ax, 'Population below poverty level (%)');
+ylabel(ax, 'Adjusted crimes per 1,000 residents');
+
+xticks(ax, 0:5:35);
+yticks(ax, 0:20:160);
+
+% legend
+legend(ax, [pts, lin, quadLine, band], ...
+    {'Adjusted county observations', ...
+    'Linear model', ...
     'Quadratic model', ...
-    '95% HC3 confidence interval'}, ...
+    '95% HC3 CI (quadratic model)'}, ...
     'Location', 'northwest', ...
+    'FontName', 'Arial', ...
+    'FontSize', 9, ...
     'Box', 'off');
+
 set(ax, axStyle{:});
+
 hold(ax, 'off');
 
 %exportgraphics(f, fullfile(here, 'Figure6.png'), ...
 %    'Resolution', 300);
-
-% Figure 6. Adjusted relationship between county poverty and crime rate.
-% Predicted crime rates were obtained from linear and quadratic poverty
-% models, averaging over the observed distribution of the remaining
-% predictors. The dashed grey and solid blue lines represent the linear and
-% quadratic models, respectively. Shading indicates the pointwise 95% HC3
-% robust confidence interval for the quadratic model. Vertical marks along
-% the horizontal axis represent observed county poverty levels.
-
 
 
 
@@ -1656,4 +1703,6 @@ assert(height(T) == 440, ...
 
 assert(nnz(kings) == 1, ...
     'Kings County not uniquely identified');
+
+
 
