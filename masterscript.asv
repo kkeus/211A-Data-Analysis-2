@@ -576,6 +576,8 @@ extraTerms = {
 
 % fit reduced model excluding Kings county
 reduced_k = fitlm(D(~kings, :), reduced_form);
+
+expectedDF = [3 1 1 1];
 numExtra = size(extraTerms, 1);
 
 % preallocate summary table
@@ -1244,8 +1246,62 @@ for k = 1:numExtra
     for j = 1:2
 
         % select obs
-        
+        idx = obs{j};
 
+        Xextra = Xexpanded(idx,:);
+        Yextra = D.crm1000(idx);
+        [nExtra, pExtra] = size(Xextra);
+        dfExtra = nExtra - pExtra;
+
+        assert(rank(Xextra) == pExtra, ...
+            'Expanded design matrix is rank deficient')
+
+        % estimate coef using QR decomp
+        [Qextra, Rextra] = qr(Xextra,0);
+        bExtra = Rextra \ (Qextra'*Yextra);
+
+        % calculate residuals and leverage
+        eExtra = Yextra - Xextra*bExtra;
+        hExtra = sum(Qextra.^2,2);
+
+        % HC3 residual adjustment
+        omegaExtra = (eExtra./(1-hExtra)).^2;
+
+        % calculate HC3 covariance matrix
+        AExtra = Rextra \ ...
+            (Qextra' .* sqrt(omegaExtra)');
+
+        covHC3Extra = AExtra*AExtra';
+
+        % select additional coefficients
+        addedIdx = (pExtra-q_extra+1):pExtra;
+
+        bAdded = bExtra(addedIdx);
+        covAdded = covHC3Extra(addedIdx,addedIdx);
+
+        % calculate robust Wald statistic
+        W_extra = bAdded'*(covAdded\bAdded);
+
+        % approximate F-statistic and p-value
+        F_extra_HC3(k,j) = W_extra/q_extra;
+
+        p_extra_HC3(k,j) = fcdf( ...
+            F_extra_HC3(k,j), q_extra, dfExtra, 'upper');
+
+        % store residual degrees of freedom
+        df_extra_HC3(k,j) = dfExtra;
+
+    end
+end
+
+%% compare conventional and hc3 linearity tests
+
+linearityComparison = table ( ...
+    Table6.Added_term, ...
+    Table6.df, ...
+    Table6.p, ...
+    p_extra_HC3(:,2), ...
+    'VariableNames', {'Added_term', 'df'})
 
 
 %% LOCAL FUNCTIONS
