@@ -948,28 +948,6 @@ end
 linkaxes(axResidual, 'x');
 linkaxes(axQQ, 'x');
 
-% standardize vertical axes (maybe)
-% linkaxes(axResidual, 'xy');
-% linkaxes(axQQ, 'xy');
-
-% export figure
-%exportgraphics(f, fullfile(here, 'Figure5.png'), ...
-%    'Resolution', 300);
-
-
-% Figure 5. Residual diagnostics for the reduced multiple linear regression
-% model using all counties (A, C) and excluding Kings County, NY (B, D).
-% Raw residuals are plotted against fitted crime rates (A, B), and normal Q
-% –Q plots display studentized residuals (C, D). Kings County is
-% highlighted in blue. Vertical axis scales differ between models.
-
-% Residual plots suggested heteroscedasticity, while normal Q–Q plots
-% revealed substantial departures from normality in the upper tail (Figure
-% 5). Kings County exhibited an exceptionally large positive studentized
-% residual (12.5). Although excluding Kings County reduced the severity of
-% departures from normality, heteroscedasticity and upper-tail departures
-% persisted.
-
 %% Section 10. Robust statistics inference (HC3)
 
 % construct reduced model design matrix
@@ -1089,26 +1067,6 @@ disp(Report4)
 
 %writetable(Report4, "Table 4.xlsx");
 
-% Following evidence of heteroscedasticity in the residual diagnostics,
-% heteroscedasticity-consistent standard errors (HC3) were calculated for
-% the reduced regression model. Robust standard errors, hypothesis tests,
-% and 95% confidence intervals were compared with conventional ordinary
-% least squares estimates to assess the sensitivity of statistical
-% inference to unequal residual variance.
-
-%HC3 adjustment substantially increased the estimated standard errors for
-%poverty (147.6%), log population density (99.5%), hospital beds per 1,000
-%residents (60.7%), and the Southern region (46.9%). The largest change in
-%statistical evidence occurred for log population density (p < 0.001 to p =
-%0.0313). Nevertheless, all retained coefficients remained statistically
-%significant at the 0.05 level (Table 4).
-
-%Although heteroscedasticity affected the estimated precision of several
-%regression coefficients, the statistical significance of the retained
-%predictors was preserved under HC3 robust inference. These findings
-%support the stability of the coefficient-level conclusions with respect to
-%unequal residual variance.
-
 %% HC3 Robust Joint Wald Test (dropped predictors)
 
 % construct full model design matrix
@@ -1196,17 +1154,6 @@ testComparison = table( ...
     'F', 'p-value', 'Significant'});
 disp(testComparison)
 
-% A partial F-test was conducted to assess the joint contribution of the
-% six predictors excluded during stepwise selection. Given evidence of
-% heteroscedasticity, an HC3 robust Wald test was additionally conducted as
-% a sensitivity analysis.
-
-% The six excluded predictors did not jointly provide a statistically
-% significant improvement in model fit (partial F(6, 425) = 0.523, p =
-% 0.7912). This conclusion was unchanged following HC3 adjustment (Wald
-% F(6, 425) = 0.619, p = 0.7152). The reduced model was retained for
-% parsimony.
-
 %% HC3 robust joint wald test for geographic region
 
 % ID regional coef in reduced model
@@ -1260,18 +1207,6 @@ regionTestComparison = table( ...
     'VariableNames', {'Test', 'DF1', 'DF2', ...
     'F', 'p-value', 'Significant'});
 disp(regionTestComparison)
-
-% outcome showed that region is significantly associated with crime rate
-% after controlling for other retained predictors. the three regions also
-% have higher adjusted crime rate than northeast. significance of region is
-% generally robust to heteroscedasticity. retaining region is justified in
-% full mdl
-
-% Geographic region was jointly associated with crime rate after adjustment
-% for the other retained predictors (HC3 robust Wald F(3, 431) = 24.72, p <
-% 0.001). Relative to the Northeast, adjusted crime rates were higher by
-% 8.55, 23.20, and 21.50 crimes per 1,000 residents in the North Central,
-% South, and West regions, respectively (Table 4).
 
 %% HC3 robust tests for linearity and additivity
 
@@ -1354,6 +1289,40 @@ for k = 1:numExtra
 
     end
 end
+
+%% HC3 Robust Overall Model F-Test
+
+% identify all non-intercept coefficients
+slopeIdx = reducedTerms ~= "(Intercept)";
+q_overall = sum(slopeIdx);
+
+% verify number of restrictions
+assert(q_overall == reduced.NumEstimatedCoefficients-1, ...
+    'Unexpected number of model slopes')
+
+% construct restriction matrix
+Rm_overall = eye(length(b));
+Rm_overall = Rm_overall(slopeIdx,:);
+
+% restricted coefficients and covariance
+Rb_overall = Rm_overall*b;
+RcovR_overall = Rm_overall*covHC3*Rm_overall';
+
+% robust Wald statistic
+W_overall = Rb_overall'*(RcovR_overall\Rb_overall);
+
+% approximate F-statistic and p-value
+F_overall_HC3 = W_overall/q_overall;
+df_overall = reduced.DFE;
+
+p_overall_HC3 = fcdf(F_overall_HC3, ...
+    q_overall, df_overall, 'upper');
+
+% display results
+fprintf('\nHC3 Robust Overall Model F-Test:\n')
+fprintf('Wald statistic = %.4f\n', W_overall)
+fprintf('F(%d, %d) = %.4f, p = %.4g\n', ...
+    q_overall, df_overall, F_overall_HC3, p_overall_HC3)
 
 %% compare conventional and hc3 linearity tests
 
@@ -1689,12 +1658,6 @@ legend(ax, [pts, lin, quadLine, band], ...
 set(ax, axStyle{:});
 
 hold(ax, 'off');
-
-%exportgraphics(f, fullfile(here, 'Figure6.png'), ...
-%    'Resolution', 300);
-
-
-
 
 %% data validation checks
 
