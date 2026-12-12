@@ -1141,11 +1141,12 @@ disp(testComparison)
 % F(6, 425) = 0.619, p = 0.7152). The reduced model was retained for
 % parsimony.
 
-%% HC3 robust joitn wald test for geographic region
+%% HC3 robust joint wald test for geographic region
 
 % ID regional coef in reduced model
 regionIdx = startsWith(reducedTerms, "regionC_");
 regionTerms = reducedTerms(regionIdx);
+
 q_region = sum(regionIdx); % num of restrictions
 
 % verify 3 regional coefficients
@@ -1173,7 +1174,78 @@ fprintf('Wald statistic = %.4f\n', W_region)
 fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
     q_region, df_region, F_region_HC3, p_region_HC3)
 
-%% Compare Conventional and HC3
+%% Compare Conventional and HC3 Regional Tests
+
+% conventional joint f test
+[p_region, F_region] = coefTest(reduced, Rm_Region);
+
+% compare conventional vs. robust
+testName = [
+    "Conventional Joint F-Test"
+    "HC3 Robust Wald F-Test"];
+
+regionTestComparison = table( ...
+    testName, ...
+    [q_region; q_region], ...
+    [df_region; df_region], ...
+    [F_region; F_region_HC3], ...
+    [p_region; p_region_HC3], ...
+    [p_region; p_region_HC3] < 0.05, ...
+    'VariableNames', {'Test', 'DF1', 'DF2', ...
+    'F', 'p-value', 'Significant'});
+disp(regionTestComparison)
+
+% outcome showed that region is significantly associated with crime rate
+% after controlling for other retained predictors. the three regions also
+% have higher adjusted crime rate than northeast. significance of region is
+% generally robust to heteroscedasticity. retaining region is justified in
+% full mdl
+
+% Geographic region was jointly associated with crime rate after adjustment
+% for the other retained predictors (HC3 robust Wald F(3, 431) = 24.72, p <
+% 0.001). Relative to the Northeast, adjusted crime rates were higher by
+% 8.55, 23.20, and 21.50 crimes per 1,000 residents in the North Central,
+% South, and West regions, respectively (Table 4).
+
+%% HC3 robust tests for linearity and additivity
+
+% reduced model design matrix
+Xbase = [ones(height(D),1), Xred{:,:}];
+
+% extract regional indicator variables
+regionDummy = Xred{:, {'NorthCentral', 'South', 'West'}};
+
+% additional predictors
+extraX = {
+    D.poverty .* regionDummy
+    D.poverty .* D.logdensity
+    D.poverty.^2
+    D.pop18.^2};
+
+% observations with and without kings
+obs = {true(height(D),1), ~kings};
+
+% preallocate results
+F_extra_HC3 = zeros(numExtra,2);
+p_extra_HC3 = zeros(numExtra,2);
+df_extra_HC3 = zeros(numExtra,2);
+
+% fit expanded models and do wald tests
+for k = 1:numExtra
+
+    %append additional predictors
+    Xexpanded = [Xbase, extraX{k}];
+
+    % number of additional coef
+    q_extra = size(extraX{k}, 2);
+    assert(q_extra == expectedDF(k), ...
+        'Unexpected number of additional coefficients')
+
+    for j = 1:2
+
+        % select obs
+        
+
 
 
 %% LOCAL FUNCTIONS

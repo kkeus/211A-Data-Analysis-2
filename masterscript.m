@@ -576,6 +576,8 @@ extraTerms = {
 
 % fit reduced model excluding Kings county
 reduced_k = fitlm(D(~kings, :), reduced_form);
+
+expectedDF = [3 1 1 1];
 numExtra = size(extraTerms, 1);
 
 % preallocate summary table
@@ -1194,6 +1196,107 @@ regionTestComparison = table( ...
     'VariableNames', {'Test', 'DF1', 'DF2', ...
     'F', 'p-value', 'Significant'});
 disp(regionTestComparison)
+
+% outcome showed that region is significantly associated with crime rate
+% after controlling for other retained predictors. the three regions also
+% have higher adjusted crime rate than northeast. significance of region is
+% generally robust to heteroscedasticity. retaining region is justified in
+% full mdl
+
+% Geographic region was jointly associated with crime rate after adjustment
+% for the other retained predictors (HC3 robust Wald F(3, 431) = 24.72, p <
+% 0.001). Relative to the Northeast, adjusted crime rates were higher by
+% 8.55, 23.20, and 21.50 crimes per 1,000 residents in the North Central,
+% South, and West regions, respectively (Table 4).
+
+%% HC3 robust tests for linearity and additivity
+
+% reduced model design matrix
+Xbase = [ones(height(D),1), Xred{:,:}];
+
+% extract regional indicator variables
+regionDummy = Xred{:, {'NorthCentral', 'South', 'West'}};
+
+% additional predictors
+extraX = {
+    D.poverty .* regionDummy
+    D.poverty .* D.logdensity
+    D.poverty.^2
+    D.pop18.^2};
+
+% observations with and without kings
+obs = {true(height(D),1), ~kings};
+
+% preallocate results
+F_extra_HC3 = zeros(numExtra,2);
+p_extra_HC3 = zeros(numExtra,2);
+df_extra_HC3 = zeros(numExtra,2);
+
+% fit expanded models and do wald tests
+for k = 1:numExtra
+
+    %append additional predictors
+    Xexpanded = [Xbase, extraX{k}];
+
+    % number of additional coef
+    q_extra = size(extraX{k}, 2);
+    assert(q_extra == expectedDF(k), ...
+        'Unexpected number of additional coefficients')
+
+    for j = 1:2
+
+        % select obs
+        idx = obs{j};
+
+        Xextra = Xexpanded(idx,:);
+        Yextra = D.crm1000(idx);
+        [nExtra, pExtra] = size(Xextra);
+        dfExtra = nExtra - pExtra;
+
+        assert(rank(Xextra) == pExtra, ...
+            'Expanded design matrix is rank deficient')
+
+        % estimate coef using QR decomp
+        [Qextra, Rextra] = qr(Xextra,0);
+        bExtra = Rextra \ (Qextra'*Yextra);
+
+        % calculate residuals and leverage
+        eExtra = Yextra - Xextra*bExtra;
+        hExtra = sum(Qextra.^2,2);
+
+        % HC3 residual adjustment
+        omegaExtra = (eExtra./(1-hExtra)).^2;
+
+        % calculate HC3 covariance matrix
+        AExtra = Rextra \ ...
+            (Qextra' .* sqrt(omegaExtra)');
+
+        covHC3Extra = AExtra*AExtra';
+
+        % select additional coefficients
+        addedIdx = (pExtra-q_extra+1):pExtra;
+
+        bAdded = bExtra(addedIdx);
+        covAdded = covHC3Extra(addedIdx,addedIdx);
+
+        % calculate robust Wald statistic
+        W_extra = bAdded'*(covAdded\bAdded);
+
+        % approximate F-statistic and p-value
+        F_extra_HC3(k,j) = W_extra/q_extra;
+
+        p_extra_HC3(k,j) = fcdf( ...
+            F_extra_HC3(k,j), q_extra, dfExtra, 'upper');
+
+        % store residual degrees of freedom
+        df_extra_HC3(k,j) = dfExtra;
+
+    end
+end
+
+%% compare conventional and hc3 linearity tests
+
+linearityComparison = 
 
 
 %% LOCAL FUNCTIONS
