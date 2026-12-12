@@ -1427,6 +1427,75 @@ povertyForms = [
 
 % preallocate
 povertyStats = zeros(6,5);
+curveStats = zeros(3,6);
+povertyCoefficients = cell(3,1);
+
+% poverty values for adjusted regression curves
+povertyGrid = linspace(min(D.poverty), max(D.poverty), 250)';
+gridCentered = povertyGrid - povertyMean;
+povertyFit = zeros(numel(povertyGrid), 2); % preallocate
+
+% fit linear/quad models
+for k = 1:3
+
+    % select observations
+    idx = sensitivityIdx{k};
+    yP = D.crm1000(idx);
+
+    for j = 1:2
+
+        % select design matrix
+        XP = povertyDesigns{j}(idx,:);
+
+        % dims and residual dfs
+        [nP, pP] = size(XP);
+        dfP = nP - pP;
+
+        % QR decomp
+        [QP, RP] = qr(XP,0);
+        hP = sum(QP.^2,2); % leverage
+
+        % regression coef
+        BP = RP \ QP';
+        bP = BP*yP;
+
+        % raw residuals
+        eP = yP - XP*bP;
+
+        % verify equivalence to original linear models
+        if j == 1
+            assert(max(abs(XP*bP - ...
+                sensitivityModels{k}.Fitted)) < 1e-6, ...
+                'Centered linear model fitted values differ')
+        end
+
+        % leave one out cross validation
+        looP = eP./(1-hP);
+
+        sP = sqrt(sum(eP.^2)/dfP); % residual SE
+        adjR2P = 1 - sP^2/var(yP); % adjusted r2
+
+        looRMSE = sqrt(mean(looP.^2));
+        looMAE = mean(abs(looP));
+
+        % store results
+        rowP = 2*(k-1) + j;
+        povertyStats(rowP,:) = [nP, adjR2P, sP, looRMSE, looMAE];
+    end
+end
+disp(povertyStats)
+
+linearRows = 1:2:6;
+quadRows = 2:2:6;
+
+% change in adj R2, prediction error
+deltaAdjR2 = povertyStats(quadRows,2) - povertyStats(linearRows,2);
+pctReduction = 100*(1 - ...
+    povertyStats(quadRows, 3:5)./povertyStats(linearRows, 3:5));
+
+povertyImprovement = table()
+
+
 
 
 
