@@ -1043,6 +1043,95 @@ disp(Table4)
 %support the stability of the coefficient-level conclusions with respect to
 %unequal residual variance.
 
+%% HC3 Robust Joint Wald Test (dropped predictors)
+
+% construct full model design matrix
+X_full = [ones(height(D),1), Xfull{:,:}];
+
+%match design matrix cols to coef names
+designTermsFull = ["(Intercept)", ...
+    string(Xfull.Properties.VariableNames)];
+designTermsFull = replace(designTermsFull, ...
+    ["NorthCentral", "South", "West"], ...
+    ["regionC_NorthCentral", "regionC_South", "regionC_West"]);
+
+% reorder matrix to match full model coef
+[matched, colOrder] = ismember( ...
+    string(full_model.CoefficientNames), designTermsFull);
+assert(all(matched) && numel(unique(colOrder)) == size(X_full,2), ...
+    'Full model deesign matrix and coefficient names do not match')
+
+X_full = X_full(:,colOrder);
+
+% extract coefficients, residuals, and leverage
+bFull = full_model.Coefficients.Estimate;
+eFull = full_model.Residuals.Raw;
+hFull = full_model.Diagnostics.Leverage;
+
+% verify full model design matrix
+assert(max(abs(X_full*bFull - full_model.Fitted)) < 1e-6, ...
+    'Full model fitted values do not match')
+
+% HC3 residual adjustment
+omegaFull = (eFull./(1-hFull)).^2;
+
+% calculate HC3 covariance matrix using QR decomposition
+[Qfull, Rfull] = qr(X_full,0);
+AFull = Rfull \ (Qfull' .* sqrt(omegaFull)');
+
+covHC3Full = AFull*AFull';
+
+% identify coefficients excluded from reduced model
+fullTerms = string(full_model.CoefficientNames);
+reducedTerms = string(reduced.CoefficientNames);
+
+droppedIdx = ~ismember(fullTerms, reducedTerms);
+droppedTerms = fullTerms(droppedIdx);
+q = sum(droppedIdx);
+assert(q == df_dropped && q == 6, ...
+    'Unexpected number of dropped perdictors');
+
+disp('Dropped predictors:')
+disp(droppedTerms')
+
+% make restriction matrix
+Rm = eye(length(bFull));
+Rm = Rm(droppedIdx,:);
+
+%restricted coef and cov
+Rb = Rm*bFull;
+RcovR = Rm*covHC3Full*Rm';
+
+% robust wald statistic, F, and p
+W_dropped = Rb'*(RcovR\Rb); % wald stat
+F_dropped_HC3 = W_dropped/q;
+df_error = full_model.DFE;
+p_dropped_HC3 = fcdf(F_dropped_HC3, 1, df_error, 'upper');
+
+%disp results
+fprintf('\nHC3 Robust Joint Wald Test:\n')
+fprintf('Wald statistic = %.4f\n', W_dropped)
+fprintf('F(%d, %d) = %.4f, p = %.4f\n', ...
+    q, df_error, F_dropped_HC3, p_dropped_HC3)
+
+% comparison table
+testName = [
+    "Conventional Partial F-Test"
+    "HC3 Robust Wald F-Test"];
+
+testComparison = table( ...
+    testName, ...
+    [df_dropped; q], ...
+    [full_model.DFE; df_error], ...
+    [F_dropped; F_dropped_HC3], ...
+    [p_dropped; p_dropped_HC3], ...
+    [p_dropped; p_dropped_HC3] < 0.05, ...
+    'VariableNames', {'Test', 'DF1', 'DF2', ...
+    'F', 'p-value', 'Significant'});
+disp(testComparison)
+
+
+
 %% LOCAL FUNCTIONS
 
 function covHC3 = calculateHC3(mdl, X)
