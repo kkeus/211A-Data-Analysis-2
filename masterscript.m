@@ -44,6 +44,18 @@ fprintf('Number of counties: %d\n', height(T));
 fprintf('Missing values: %d\n', sum(sum(ismissing(T))));
 fprintf('Kings County matches: %d\n', sum(kings));
 
+% predictor names
+predictorNames = [
+    "Intercept"
+    "Log Population"
+    "Log Population Density"
+    "Population Aged 18-34 (%)"
+    "Hospital Beds per 1,000 Residents"
+    "Population Below Poverty Level (%)"
+    "Region: North Central"
+    "Region: South"
+    "Region: West"];
+
 %% 1. Marginal Distributions
 
 % vars selects variables of interest/ attaches them to full variable name
@@ -424,7 +436,7 @@ Table4_OLS = table(reduced.CoefficientNames', ...
     'VariableNames', {'Term', 'b', 'SE', 't', 'p', 'CI_low', 'CI_high'});
 disp(Table4_OLS)
 
-%writetable(Table4, "Table 4 - Reduced Model Coefficients.xlsx")
+%writetable(Table4_OLS, "Table 4 OLS.xlsx")
 
 % reduced model fit statistics
 ReducedFit = table(...
@@ -509,7 +521,7 @@ disp(DiagnosticSummary)
 top10 = Table5(1:10,:);
 
 % format diagnostic statistics for reporting
-Report6 = table(top10.Label, ...
+Report5 = table(top10.Label, ...
     compose("%.1f", top10.Crimerate), ...
     compose("%.2f", top10.StudRes), ...
     compose("%.3f", top10.Leverage), ...
@@ -519,9 +531,9 @@ Report6 = table(top10.Label, ...
     compose("%d", top10.nFlags), ...
     'VariableNames', {'County', 'Crimes per 1,000', 'Studentized residual', ...
     'Leverage', 'Cook''s distance', 'DFFITS', 'Max abs DFBETAS', 'Cutoffs exceeded'});
-disp(Report6)
+disp(Report5)
 
-%writetable(Report6, fullfile(here, 'Table5.xlsx'));
+%writetable(Report5, fullfile(here, 'Table5.xlsx'));
 
 %% Figure 4: Influential Observations
 
@@ -606,7 +618,8 @@ for k = 1:numExtra
     pk_extra = fcdf(Fk, df_k, mk.DFE, 'upper');
     
     % confirm equal numerator df
-    assert(df == expectedDF(k), 'Difference in model rank');
+    assert(df == expectedDF(k) && df_k == expectedDF(k), ...
+        'Unexpected degrees of freedom for %s', extraTerms{k,1});
 
     % store results
     Table6(k, :) = { ...
@@ -766,14 +779,6 @@ CI_all = CI_sensitivity{1};
 CI_noKings = CI_sensitivity{2};
 CI_noTop3 = CI_sensitivity{3};
 
-
-% 
-% 
-% % calculate 95% CI
-% CI_all = coefCI(reduced);
-% CI_noKings = coefCI(reduced_noKings);
-% CI_noTop3 = coefCI(reduced_noTop3);
-
 % compare coefficient estimates and confidence intervals
 Table7 = table(reduced.CoefficientNames', ...
     reduced.Coefficients.Estimate, CI_all, ...
@@ -788,7 +793,7 @@ disp(Table7)
 %writetable(Table7, fullfile(here, 'Table7.xlsx'));
 
 % format coefficient estimates and 95% CIs for reporting
-Report7 = table(string(reduced.CoefficientNames'), ...
+Report7 = table(string(predictorNames), ...
     compose("%.2f [%.2f, %.2f]", ...
     Table7.b_all, CI_all(:,1), CI_all(:,2)), ...
     compose("%.2f [%.2f, %.2f]", ...
@@ -1063,18 +1068,6 @@ Table4_HC3 = table( ...
     'VariableNames', {'Term', 'b', 'SE_HC3', 't_HC3', 'p_HC3', ...
     'CI_low', 'CI_high'});
 
-% predictor names
-predictorNames = [
-    "Intercept"
-    "Log Population"
-    "Log Population Density"
-    "Population Aged 18-34 (%)"
-    "Hospital Beds per 1,000 Residents"
-    "Population Below Poverty Level (%)"
-    "Region: North Central"
-    "Region: South"
-    "Region: West"];
-
 % format coef est, test stats, p; combine CI limits
 bFormatted = compose('%.3f', b);
 seFormatted = compose('%.3f', seHC3);
@@ -1094,7 +1087,7 @@ Report4 = table( ...
     't-stat', 'p-value', '95% CI'});
 disp(Report4)
 
-%writetable(Table4, "Table 4. Reduced Regression Model.xlsx");
+%writetable(Report4, "Table 4.xlsx");
 
 % Following evidence of heteroscedasticity in the residual diagnostics,
 % heteroscedasticity-consistent standard errors (HC3) were calculated for
